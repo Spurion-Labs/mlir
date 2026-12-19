@@ -4,11 +4,15 @@ Title: R Bindings for Multi-Level Intermediate Representation
 Version: 0.0.0.9000
 Authors@R: person("Alexandros", "Kouretsis", role = c("aut", "cre"),
     email = "22891491+AleKoure@users.noreply.github.com")
-Description: Provides incremental access to the LLVM project's Multi-Level
-    Intermediate Representation (MLIR) through its C API. Creates, verifies
-    and prints an empty module using a native context managed by C++.
+Description: Create and inspect Multi-Level Intermediate Representation
+    (MLIR) modules from R through the LLVM project's C API. Manage native
+    module lifetimes and extract verified empty modules as assembly text.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports: Rcpp
 LinkingTo: Rcpp
 SystemRequirements: C++17, LLVM 18 and MLIR 18 development libraries
+Suggests: testthat (>= 3.0.0), methods
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

@@ -1,43 +1,59 @@
 # mlir
 
-Experimental R bindings to the MLIR C API for Spurion Labs.
-The first example exercises the native library from R without exposing raw pointers.
+Experimental R bindings to the MLIR C API. Create a verified empty module,
+inspect it in the console and extract its textual assembly.
 
-## Build on Ubuntu 24.04
+## Install on Ubuntu 24.04
+
+Run these commands from the repository root with a writable R library.
 
 ```sh
 sudo apt install r-base-dev r-cran-rcpp llvm-18-dev libmlir-18-dev
 R CMD INSTALL .
-Rscript tests/module.R
 ```
 
-## Lesson 1. Create a module
+The build targets Linux with LLVM 18. Set MLIR_PREFIX if LLVM is installed
+outside /usr/lib/llvm-18.
+
+## Create and inspect a module
 
 ```r
-cat(mlir::mlir_empty_module())
+library(mlir)
+
+m <- mlir_module()
+print(m)
 # module {
 # }
+
+text <- as.character(m)
+identical(text, mlir_empty_module())
+# [1] TRUE
 ```
 
-The context owns shared MLIR state. The module owns a top-level operation.
-The binding verifies that operation, collects the printer output, and destroys
-the module before the context. Only the assembly string survives in R.
+Each call to `mlir_module()` creates a module and a context. Assigning
+`other <- m` shares that module. Once the last reference becomes unreachable,
+R can release the module and then its context during garbage collection.
 
-Equivalent example with the official MLIR Python bindings installed separately:
-
-```python
-from mlir.ir import Context, Location, Module
-
-with Context(), Location.unknown():
-    module = Module.create()
-    module.operation.verify()
-    print(module)
-```
+Save the assembly string if you need to keep the representation across R
+sessions. A restored module handle is invalid. If you only need text,
+`mlir_empty_module()` returns it and immediately releases the native resources.
 
 ## Development
 
-Edit src/module.cpp and regenerate the wrappers with
-`Rscript -e 'Rcpp::compileAttributes()'`. Run `R CMD build .` and
-`R CMD check --no-manual mlir_0.0.0.9000.tar.gz`.
-The build targets Linux with LLVM 18. Set MLIR_PREFIX if installed outside
-/usr/lib/llvm-18. Parsing user input and running passes are outside this first example.
+Install testthat and roxygen2 to run the tests and regenerate documentation.
+Run these commands after changing the native bindings or R documentation.
+
+```sh
+sudo apt install r-cran-testthat r-cran-roxygen2
+Rscript -e 'Rcpp::compileAttributes(); roxygen2::roxygenise(load_code=roxygen2::load_source)'
+R CMD build .
+R CMD check --no-manual mlir_0.0.0.9000.tar.gz
+```
+
+For a focused native lifetime check, install the current checkout and run
+the following with Valgrind available. Confirm that the installed package
+comes from this branch before interpreting results.
+
+```sh
+R -d "valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=42" --vanilla --slave -f tools/check-lifetime.R
+```
