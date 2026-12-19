@@ -34,7 +34,7 @@ native_test <- function(expected = NULL) {
   run("./check-native", expected = expected)
 }
 
-bridge_test <- function(expected = NULL, filter = "context|conditions") {
+bridge_test <- function(expected = NULL, filter = "context|conditions|ops") {
   lib <- tempfile("library-")
   stopifnot(dir.create(lib))
   run(file.path(R.home("bin"), "R"),
@@ -82,6 +82,11 @@ main <- function() {
   mutate("src/registry.h", "if (unknown.empty())", "if (true)")
   native_test("Partially registered invalid batch")
   stopifnot(file.copy(file.path(root, "src/registry.h"), "src/registry.h",
+                      overwrite = TRUE))
+
+  mutate("src/module.cpp", "std::reverse(pending.begin() + start, pending.end());", "")
+  bridge_test("Incorrect operation order across blocks", "ops")
+  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
                       overwrite = TRUE))
 
   # Check lifetime independently with assertions disabled.

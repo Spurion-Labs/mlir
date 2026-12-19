@@ -4,9 +4,15 @@
 #include "context.h"
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace rmlir {
 
+
+struct Operations {
+  std::vector<std::string> names;
+  std::vector<int> depths;
+};
 
 class Module {
  public:
@@ -19,6 +25,7 @@ class Module {
   bool belongs_to(MlirContext requested) const;
   void verify(MlirContext requested) const;
   std::string assembly() const;
+  Operations operations() const;
 
  private:
   // Keep the context alive through destruction of the module.
