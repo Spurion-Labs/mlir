@@ -27,7 +27,8 @@
 #' @importFrom Rcpp evalCpp
 #' @export
 mlir_module <- function(context = NULL) {
-  x <- cpp_module_create(context)
+  force(context)
+  x <- mlir_call(cpp_module_create(context))
   class(x) <- "mlir_module"
   x
 }
@@ -35,13 +36,13 @@ mlir_module <- function(context = NULL) {
 #' @rdname mlir_module
 #' @export
 as.character.mlir_module <- function(x, ...) {
-  cpp_module_text(x)
+  mlir_call(cpp_module_text(x))
 }
 
 #' @rdname mlir_module
 #' @export
 print.mlir_module <- function(x, ...) {
-  text <- as.character(x)
+  text <- mlir_call(cpp_module_text(x))
   cat(text, if (endsWith(text, "\n")) "" else "\n", sep = "")
   invisible(x)
 }

@@ -1,4 +1,6 @@
 #include <Rcpp.h>
+#include "diagnostics.h"
+#include <climits>
 #include "module.h"
 
 namespace {
@@ -12,10 +14,10 @@ SEXP context_tag() {
 
 SharedContext checked_context(SEXP handle) {
   if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != context_tag()) {
-    Rcpp::stop("Invalid MLIR context. Supply an mlir_context or NULL.");
+    throw rmlir::Failure("context", "Invalid MLIR context. Supply an mlir_context or NULL.", "invalid");
   }
   if (!R_ExternalPtrAddr(handle)) {
-    Rcpp::stop("MLIR context is no longer live. Create a new context in this session.");
+    throw rmlir::Failure("context", "MLIR context is no longer live. Create a new context in this session.", "expired");
   }
   return *Rcpp::XPtr<SharedContext>(handle);
 }
@@ -27,12 +29,63 @@ SEXP module_tag() {
 // Borrowed while the calling R frame keeps the handle reachable.
 const Module& checked_module(SEXP handle) {
   if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != module_tag()) {
-    Rcpp::stop("Invalid MLIR module handle.");
+    throw rmlir::Failure("handle", "Invalid MLIR module handle.", "invalid");
   }
   if (!R_ExternalPtrAddr(handle)) {
-    Rcpp::stop("MLIR module is no longer live. Create a new module in this session.");
+    throw rmlir::Failure("handle", "MLIR module is no longer live. Create a new module in this session.", "expired");
   }
   return *Rcpp::XPtr<Module>(handle);
+}
+
+int coordinate(unsigned value) {
+  return value && value <= INT_MAX ? static_cast<int>(value) : NA_INTEGER;
+}
+
+Rcpp::List records(const rmlir::Diagnostics& diagnostics) {
+  Rcpp::List result(diagnostics.size());
+  for (size_t i = 0; i < diagnostics.size(); ++i) {
+    const auto& d = diagnostics[i];
+    result[i] = Rcpp::List::create(
+        Rcpp::_["message"] = d.message, Rcpp::_["severity"] = d.severity,
+        Rcpp::_["location"] = d.location, Rcpp::_["line"] = coordinate(d.line),
+        Rcpp::_["column"] = coordinate(d.column), Rcpp::_["notes"] = records(d.notes));
+  }
+  return result;
+}
+
+// Signal in R only after the native operation and its handlers have unwound.
+template <typename Operation>
+SEXP run_native(Operation operation) {
+  rmlir::Diagnostics diagnostics;
+  try {
+    Rcpp::Shield<SEXP> value(operation(diagnostics));
+    if (diagnostics.empty()) return value;
+    auto result = Rcpp::List::create(Rcpp::_["value"] = static_cast<SEXP>(value),
+                                     Rcpp::_["diagnostics"] = records(diagnostics));
+    result.attr("class") = "mlir_native_result";
+    return result;
+  } catch (const rmlir::Failure& error) {
+    auto result = Rcpp::List::create(
+        Rcpp::_["kind"] = error.kind, Rcpp::_["message"] = error.what(),
+        Rcpp::_["reason"] = error.reason, Rcpp::_["diagnostics"] = records(diagnostics));
+    result.attr("class") = "mlir_native_failure";
+    return result;
+  }
+}
+
+SEXP make_module(SEXP context, const std::string* source) {
+  return run_native([&](rmlir::Diagnostics& diagnostics) -> SEXP {
+    Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
+    const auto owner = Rf_isNull(context) ? std::make_shared<Context>()
+                                         : checked_context(context);
+    rmlir::DiagnosticScope capture(owner->get(), diagnostics);
+    auto module = source ? std::make_unique<Module>(owner, *source)
+                         : std::make_unique<Module>(owner);
+    module->verify(owner->get());
+    // Transfer ownership only after verification succeeds.
+    R_SetExternalPtrAddr(handle, module.release());
+    return handle;
+  });
 }
 } // namespace
 
@@ -46,18 +99,19 @@ SEXP cpp_context_create() {
 
 // [[Rcpp::export(rng = false)]]
 SEXP cpp_module_create(SEXP context) {
-  // Register the finalizer before allocating the native owner.
-  Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
-  const auto owner = Rf_isNull(context) ? std::make_shared<Context>()
-                                        : checked_context(context);
-  R_SetExternalPtrAddr(handle, new Module(owner));
-  handle->verify(owner->get());
-  return handle;
+  return make_module(context, nullptr);
 }
 
 // [[Rcpp::export(rng = false)]]
-std::string cpp_module_text(SEXP handle) {
-  return checked_module(handle).assembly();
+SEXP cpp_module_parse(std::string source, SEXP context) {
+  return make_module(context, &source);
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_text(SEXP handle) {
+  return run_native([&](rmlir::Diagnostics&) {
+    return Rcpp::wrap(checked_module(handle).assembly());
+  });
 }
 
 // Internal identity check. Compare against the original R context handle.

@@ -1,5 +1,5 @@
 #include "module.h"
-#include <stdexcept>
+#include "diagnostics.h"
 
 namespace rmlir {
 namespace {
@@ -18,11 +18,22 @@ void append_text(MlirStringRef part, void* data) noexcept {
     printer.failed = true;
   }
 }
+
 } // namespace
 
 Module::Module(const SharedContext& owner) : context_(owner) {
   if (!context_) throw std::invalid_argument("A module requires an MLIR context.");
   module_ = mlirModuleCreateEmpty(mlirLocationUnknownGet(context_->get()));
+}
+
+Module::Module(const SharedContext& owner, const std::string& source)
+    : context_(owner) {
+  if (!context_) throw std::invalid_argument("A module requires an MLIR context.");
+  module_ = mlirModuleCreateParse(
+      context_->get(), mlirStringRefCreate(source.c_str(), source.size()));
+  if (mlirModuleIsNull(module_)) {
+    throw Failure("parse", "MLIR parse failed");
+  }
 }
 
 Module::~Module() {
@@ -35,10 +46,10 @@ bool Module::belongs_to(MlirContext requested) const {
 
 void Module::verify(MlirContext requested) const {
   if (!belongs_to(requested)) {
-    throw std::runtime_error("MLIR module does not belong to the requested context.");
+    throw Failure("context", "MLIR module does not belong to the requested context.", "mismatch");
   }
   if (!mlirOperationVerify(mlirModuleGetOperation(module_))) {
-    throw std::runtime_error("MLIR failed to verify the empty module.");
+    throw Failure("verification", "MLIR failed to verify the module.");
   }
 }
 
@@ -46,7 +57,7 @@ std::string Module::assembly() const {
   Printer printer;
   // The operation is borrowed from the module for this synchronous call.
   mlirOperationPrint(mlirModuleGetOperation(module_), append_text, &printer);
-  if (printer.failed) throw std::runtime_error("Could not buffer MLIR assembly.");
+  if (printer.failed) throw Failure("print", "Could not buffer MLIR assembly.");
   return printer.text;
 }
 

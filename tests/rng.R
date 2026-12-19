@@ -3,6 +3,7 @@ library(mlir)
 
 exercise_module <- function() {
   m <- mlir_module()
+  invisible(mlir_parse("module @rng {}"))
   invisible(mlir_module(mlir_context()))
   invisible(as.character(m))
   invisible(capture.output(print(m)))

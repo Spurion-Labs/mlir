@@ -1,6 +1,6 @@
 # mlir
 
-Experimental R bindings to the MLIR C API. Create a verified empty module,
+Experimental R bindings to the MLIR C API. Create or parse a verified module,
 inspect it in the console and extract its textual assembly.
 
 ## Install on Ubuntu 24.04
@@ -47,6 +47,64 @@ when its own handle and all modules using it have been finalized.
 Save the assembly string if you need to keep the representation across R
 sessions. A restored module handle is invalid.
 
+## Parse assembly
+
+Use `mlir_parse()` for trusted MLIR text. Both constructors return an
+`mlir_module` with the same printing and lifetime behavior.
+
+```r
+ctx <- mlir_context()
+m <- mlir_parse("module @example {}", context = ctx)
+print(m)
+# module @example {
+# }
+
+copy <- mlir_parse(as.character(m))
+identical(as.character(copy), as.character(m))
+# [1] TRUE
+```
+
+The parser currently supports the builtin dialect. Invalid assembly raises
+an R error. Reuse the same context after correcting the source. MLIR may
+normalize whitespace and drop comments when printing.
+
+Catch `mlir_error_parse` to inspect the diagnostic without matching message text.
+Catch `mlir_error` to also handle invalid source arguments.
+
+```r
+err <- tryCatch(mlir_parse("module {"), mlir_error_parse = identity)
+err$line
+# [1] 1
+err$column
+# [1] 7
+err$diagnostic
+# [1] "expected operation name in quotes"
+```
+
+## Handle errors
+
+Use `mlir_try()` for a value or a structured error. It catches only
+`mlir_error` conditions, so unrelated errors still reach the caller.
+
+```r
+result <- mlir_try(mlir_parse("module @outer { module @a {} module @a {} }"))
+err <- result$error
+err$diagnostic
+# [1] "redefinition of symbol named 'a'"
+vapply(err$notes, function(note) note$column, integer(1))
+# [1] 30 17
+```
+
+Here the second note locates the original definition. Each note has its
+own message, severity, location and coordinates. Use `err$diagnostics`
+for the complete sequence. For targeted recovery, use base R handlers.
+
+```r
+tryCatch(mlir_parse("module {}", context = 42),
+         mlir_error_context = function(e) e$reason)
+# [1] "invalid"
+```
+
 ## Development
 
 Install testthat and roxygen2 to run the tests and regenerate documentation.
@@ -74,7 +132,7 @@ until the last module is destroyed and reject a mismatched context.
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
-c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
+c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/diagnostics.cpp \
   -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
@@ -83,10 +141,11 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
 
 From the repository root, run `Rscript tools/check-mutations.R` with the
 development dependencies above. The base R runner builds temporary copies
-and checks two regressions.
+and checks three regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
+- Drop diagnostic notes. The R test must detect the missing definition site.
 - Retain an extra context owner. The standalone C++ test must detect the
   lifetime error even when compiled with `-DNDEBUG`.
 

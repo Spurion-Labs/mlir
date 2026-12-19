@@ -15,7 +15,7 @@
 #' print(b)
 #' @export
 mlir_context <- function() {
-  x <- cpp_context_create()
+  x <- mlir_call(cpp_context_create())
   class(x) <- "mlir_context"
   x
 }
