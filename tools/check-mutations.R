@@ -34,7 +34,7 @@ native_test <- function(expected = NULL) {
   run("./check-native", expected = expected)
 }
 
-bridge_test <- function(expected = NULL, filter = "context|conditions|ops") {
+bridge_test <- function(expected = NULL, filter = "context|conditions|ops|values") {
   lib <- tempfile("library-")
   stopifnot(dir.create(lib))
   run(file.path(R.home("bin"), "R"),
@@ -86,6 +86,11 @@ main <- function() {
 
   mutate("src/module.cpp", "std::reverse(pending.begin() + start, pending.end());", "")
   bridge_test("Incorrect operation order across blocks", "ops")
+  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+                      overwrite = TRUE))
+
+  mutate("src/module.cpp", "position(mlirOpResultGetResultNumber(value))", "1")
+  bridge_test("Incorrect SSA result number", "values")
   stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
                       overwrite = TRUE))
 

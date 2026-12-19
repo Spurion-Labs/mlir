@@ -10,6 +10,7 @@ exercise_module <- function() {
   invisible(mlir_module(mlir_context()))
   invisible(as.character(m))
   invisible(mlir_ops(m))
+  invisible(mlir_values(m))
   invisible(capture.output(print(m)))
 }
 
