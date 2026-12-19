@@ -31,3 +31,25 @@ test_that("invalid sources and contexts fail at the API boundary", {
   restored <- unserialize(serialize(mlir_context(), NULL))
   expect_error(mlir_parse("module {}", restored), "no longer live")
 })
+
+test_that("parser diagnostics are available through base R conditions", {
+  ctx <- mlir_context()
+  err <- tryCatch(mlir_parse("module {", ctx), mlir_error_parse = identity)
+  expect_identical(class(err), c("mlir_error_parse", "mlir_error", "error", "condition"))
+  expect_identical(conditionCall(err), quote(mlir_parse("module {", ctx)))
+  expect_identical(err$line, 1L)
+  expect_identical(err$column, 7L)
+  expect_true(nzchar(err$diagnostic))
+  expect_match(conditionMessage(err), err$diagnostic, fixed = TRUE)
+
+  next_err <- tryCatch(mlir_parse("\nmodule {", ctx), mlir_error = identity)
+  expect_identical(next_err$line, 2L)
+  expect_s3_class(mlir_parse("module {}", ctx), "mlir_module")
+})
+
+test_that("invalid R input is distinct from invalid assembly", {
+  err <- tryCatch(mlir_parse(NA_character_), mlir_error = identity)
+  expect_s3_class(err, "mlir_error_input")
+  expect_identical(err$argument, "source")
+  expect_false(inherits(err, "mlir_error_parse"))
+})

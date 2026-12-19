@@ -68,6 +68,19 @@ The parser currently supports the builtin dialect. Invalid assembly raises
 an R error. Reuse the same context after correcting the source. MLIR may
 normalize whitespace and drop comments when printing.
 
+Catch `mlir_error_parse` to inspect the diagnostic without matching message text.
+Catch `mlir_error` to also handle invalid source arguments.
+
+```r
+err <- tryCatch(mlir_parse("module {"), mlir_error_parse = identity)
+err$line
+# [1] 1
+err$column
+# [1] 7
+err$diagnostic
+# [1] "expected operation name in quotes"
+```
+
 ## Development
 
 Install testthat and roxygen2 to run the tests and regenerate documentation.

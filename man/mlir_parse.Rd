@@ -13,18 +13,28 @@ mlir_parse(source, context = NULL)
 \code{NULL} to create a private context for this module.}
 }
 \value{
-A verified \code{\link[=mlir_module]{mlir_module()}} object. Invalid assembly raises an R
-error with the MLIR diagnostic when available.
+A verified \code{\link[=mlir_module]{mlir_module()}} object.
 }
 \description{
 Read trusted textual MLIR assembly into a new module. The parser uses
 the builtin dialect. Other dialects such as func and arith are not yet
 registered. Printing the module may normalize spacing and comments.
 }
+\section{Errors}{
+
+Invalid R input for \code{source} raises \code{mlir_error_input}. Invalid assembly
+raises \code{mlir_error_parse} with \code{diagnostic}, \code{line} and \code{column} fields.
+Missing coordinates are \code{NA_integer_}. Both classes inherit from
+\code{mlir_error} and can be handled with \code{\link[=tryCatch]{tryCatch()}}.
+}
+
 \examples{
 ctx <- mlir_context()
 m <- mlir_parse("module @example {}", context = ctx)
 print(m)
 copy <- mlir_parse(as.character(m))
 identical(as.character(m), as.character(copy))
+err <- tryCatch(mlir_parse("module {"), mlir_error_parse = identity)
+err$line
+err$column
 }

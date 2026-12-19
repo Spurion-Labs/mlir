@@ -1,6 +1,6 @@
 #include "module.h"
 #include <mlir-c/Diagnostics.h>
-#include <stdexcept>
+#include <mlir/IR/Location.h>
 
 namespace rmlir {
 namespace {
@@ -20,14 +20,25 @@ void append_text(MlirStringRef part, void* data) noexcept {
   }
 }
 
+struct Diagnostic {
+  Printer message;
+  unsigned line = 0;
+  unsigned column = 0;
+};
+
 MlirLogicalResult capture_error(MlirDiagnostic diagnostic, void* data) noexcept {
   if (mlirDiagnosticGetSeverity(diagnostic) != MlirDiagnosticError)
     return mlirLogicalResultFailure();
-  auto& error = *static_cast<Printer*>(data);
-  if (error.text.empty()) {
-    mlirLocationPrint(mlirDiagnosticGetLocation(diagnostic), append_text, data);
-    append_text(mlirStringRefCreate(": ", 2), data);
-    mlirDiagnosticPrint(diagnostic, append_text, data);
+  auto& error = *static_cast<Diagnostic*>(data);
+  if (error.message.text.empty()) {
+    // MLIR 18 exposes the location through C but its coordinates through C++.
+    const auto loc = mlirDiagnosticGetLocation(diagnostic);
+    const auto location = mlir::Location::getFromOpaquePointer(loc.ptr);
+    if (auto file = llvm::dyn_cast<mlir::FileLineColLoc>(location)) {
+      error.line = file.getLine();
+      error.column = file.getColumn();
+    }
+    mlirDiagnosticPrint(diagnostic, append_text, &error.message);
   }
   return mlirLogicalResultSuccess();
 }
@@ -43,13 +54,14 @@ class ParseDiagnostics {
   ParseDiagnostics& operator=(const ParseDiagnostics&) = delete;
   ~ParseDiagnostics() { mlirContextDetachDiagnosticHandler(context_, id_); }
 
-  std::string message() const {
-    if (error_.failed || error_.text.empty()) return "invalid assembly";
-    return error_.text;
+  ParseError failure() const {
+    const auto& message = error_.message;
+    return ParseError(message.failed || message.text.empty() ? "invalid assembly" : message.text,
+                      error_.line, error_.column);
   }
 
  private:
-  Printer error_;
+  Diagnostic error_;
   MlirContext context_;
   MlirDiagnosticHandlerID id_;
 };
@@ -67,7 +79,7 @@ Module::Module(const SharedContext& owner, const std::string& source)
   module_ = mlirModuleCreateParse(
       context_->get(), mlirStringRefCreate(source.c_str(), source.size()));
   if (mlirModuleIsNull(module_)) {
-    throw std::runtime_error("MLIR parse failed: " + diagnostics.message());
+    throw diagnostics.failure();
   }
 }
 

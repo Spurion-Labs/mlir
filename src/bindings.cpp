@@ -62,7 +62,15 @@ SEXP cpp_module_create(SEXP context) {
 
 // [[Rcpp::export(rng = false)]]
 SEXP cpp_module_parse(std::string source, SEXP context) {
-  return make_module(context, &source);
+  try {
+    return make_module(context, &source);
+  } catch (const rmlir::ParseError& error) {
+    // Return diagnostic data after the native parser has unwound.
+    return Rcpp::List::create(
+        Rcpp::_["diagnostic"] = error.what(),
+        Rcpp::_["line"] = error.line ? static_cast<int>(error.line) : NA_INTEGER,
+        Rcpp::_["column"] = error.column ? static_cast<int>(error.column) : NA_INTEGER);
+  }
 }
 
 // [[Rcpp::export(rng = false)]]
