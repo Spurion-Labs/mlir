@@ -14,6 +14,11 @@ struct Operations {
   std::vector<int> depths;
 };
 
+// One-based indices. Zero denotes a field that does not apply.
+struct OperandUse {
+  int consumer, operand, source, result, block, argument;
+};
+
 class Module {
  public:
   explicit Module(const SharedContext& owner);
@@ -26,6 +31,7 @@ class Module {
   void verify(MlirContext requested) const;
   std::string assembly() const;
   Operations operations() const;
+  std::vector<OperandUse> operand_uses() const;
 
  private:
   // Keep the context alive through destruction of the module.

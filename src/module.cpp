@@ -1,6 +1,8 @@
 #include "module.h"
 #include "diagnostics.h"
 #include <algorithm>
+#include <climits>
+#include <unordered_map>
 
 namespace rmlir {
 namespace {
@@ -62,26 +64,27 @@ std::string Module::assembly() const {
   return printer.text;
 }
 
-Operations Module::operations() const {
-  // All handles are borrowed from this module. Only copied values escape.
+namespace {
+template <typename Visit, typename VisitBlock>
+void walk(MlirOperation root, Visit visit, VisitBlock visit_block) {
+  // Visitors borrow handles for the duration of module inspection.
   struct Entry {
     MlirOperation op;
     int depth;
   };
-  std::vector<Entry> pending{{mlirModuleGetOperation(module_), 0}};
-  Operations result;
+  std::vector<Entry> pending{{root, 0}};
   while (!pending.empty()) {
     const auto [op, depth] = pending.back();
     pending.pop_back();
-    auto name = mlirIdentifierStr(mlirOperationGetName(op));
-    result.names.emplace_back(name.data, name.length);
-    result.depths.push_back(depth);
+    visit(op, depth);
+    size_t block_index = 0;
 
     const auto start = pending.size();
     for (intptr_t i = 0; i < mlirOperationGetNumRegions(op); ++i) {
       auto region = mlirOperationGetRegion(op, i);
       for (auto block = mlirRegionGetFirstBlock(region); !mlirBlockIsNull(block);
            block = mlirBlockGetNextInRegion(block)) {
+        visit_block(block, block_index++);
         for (auto child = mlirBlockGetFirstOperation(block);
              !mlirOperationIsNull(child); child = mlirOperationGetNextInBlock(child)) {
           pending.push_back({child, depth + 1});
@@ -91,7 +94,54 @@ Operations Module::operations() const {
     // Pop the first child next, leaving earlier siblings' order intact.
     std::reverse(pending.begin() + start, pending.end());
   }
+}
+
+int position(size_t index) {
+  if (index >= INT_MAX) throw Failure("native", "SSA index exceeds R integer range.");
+  return static_cast<int>(index + 1);
+}
+} // namespace
+
+Operations Module::operations() const {
+  Operations result;
+  walk(mlirModuleGetOperation(module_), [&](MlirOperation op, int depth) {
+    auto name = mlirIdentifierStr(mlirOperationGetName(op));
+    result.names.emplace_back(name.data, name.length);
+    result.depths.push_back(depth);
+  }, [](MlirBlock, size_t) {});
   return result;
+}
+
+std::vector<OperandUse> Module::operand_uses() const {
+  // Index the entire module first. Block order need not be dominance order.
+  std::vector<MlirOperation> ordered;
+  std::unordered_map<const void*, int> rows, blocks;
+  walk(mlirModuleGetOperation(module_), [&](MlirOperation op, int) {
+    rows.emplace(op.ptr, position(ordered.size()));
+    ordered.push_back(op);
+  }, [&](MlirBlock block, size_t index) {
+    blocks.emplace(block.ptr, position(index));
+  });
+
+  std::vector<OperandUse> uses;
+  for (size_t row = 0; row < ordered.size(); ++row) {
+    auto op = ordered[row];
+    for (intptr_t i = 0; i < mlirOperationGetNumOperands(op); ++i) {
+      auto value = mlirOperationGetOperand(op, i);
+      OperandUse use{position(row), position(i), 0, 0, 0, 0};
+      if (mlirValueIsAOpResult(value)) {
+        use.source = rows.at(mlirOpResultGetOwner(value).ptr);
+        use.result = position(mlirOpResultGetResultNumber(value));
+      } else {
+        auto block = mlirBlockArgumentGetOwner(value);
+        use.source = rows.at(mlirBlockGetParentOperation(block).ptr);
+        use.block = blocks.at(block.ptr);
+        use.argument = position(mlirBlockArgumentGetArgNumber(value));
+      }
+      uses.push_back(use);
+    }
+  }
+  return uses;
 }
 
 } // namespace rmlir
