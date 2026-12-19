@@ -39,3 +39,14 @@ test_that("a temporary context outlives its R handle", {
   invisible(gc())
   expect_identical(as.character(m), as.character(mlir_module()))
 })
+
+test_that("the supplied context is used by the native module", {
+  ctx <- mlir_context()
+  other <- mlir_context()
+  a <- mlir_module(ctx)
+  b <- mlir_module(context = ctx)
+  expect_true(cpp_module_belongs_to(a, ctx), info = "Supplied context ignored")
+  expect_true(cpp_module_belongs_to(b, ctx))
+  expect_false(cpp_module_belongs_to(a, other))
+  expect_false(cpp_module_belongs_to(mlir_module(), ctx))
+})
