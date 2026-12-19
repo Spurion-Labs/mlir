@@ -66,3 +66,15 @@ comes from this branch before interpreting results.
 ```sh
 R -d "valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=42" --vanilla --slave -f tools/check-lifetime.R
 ```
+
+To check native ownership independently of R and Rcpp, run this from the
+repository root. The test verifies that modules retain their shared context
+until the last module is destroyed and reject a mismatched context.
+
+```sh
+prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
+out=$(mktemp -d)
+c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
+  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
+  -o "$out/check-native" && "$out/check-native"
+```
