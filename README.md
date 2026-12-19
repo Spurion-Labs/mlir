@@ -176,12 +176,14 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp s
 
 From the repository root, run `Rscript tools/check-mutations.R` with the
 development dependencies above. The base R runner builds temporary copies
-and checks four regressions.
+and checks five regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
 - Drop diagnostic notes. The R test must detect the missing definition site.
 - Apply part of a rejected registration batch. The registry must stay unchanged.
+- Remove the reversal of pending children. The R test must detect operations
+  visited in the wrong order across blocks.
 - Retain an extra context owner. The standalone C++ test must detect the
   lifetime error even when compiled with `-DNDEBUG`.
 
