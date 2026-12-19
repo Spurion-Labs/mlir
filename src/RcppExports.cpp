@@ -15,7 +15,6 @@ SEXP cpp_module_create();
 RcppExport SEXP _mlir_cpp_module_create() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     rcpp_result_gen = Rcpp::wrap(cpp_module_create());
     return rcpp_result_gen;
 END_RCPP
@@ -25,7 +24,6 @@ std::string cpp_module_text(SEXP handle);
 RcppExport SEXP _mlir_cpp_module_text(SEXP handleSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
     rcpp_result_gen = Rcpp::wrap(cpp_module_text(handle));
     return rcpp_result_gen;

@@ -52,7 +52,7 @@ std::string assembly(const Module& owner) {
 }
 } // namespace
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 SEXP cpp_module_create() {
   // Register the finalizer before allocating the native owner.
   Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
@@ -61,7 +61,7 @@ SEXP cpp_module_create() {
   return handle;
 }
 
-// [[Rcpp::export]]
+// [[Rcpp::export(rng = false)]]
 std::string cpp_module_text(SEXP handle) {
   if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != module_tag()) {
     Rcpp::stop("Invalid MLIR module handle.");
