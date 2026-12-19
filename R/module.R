@@ -1,14 +1,17 @@
 #' Create and inspect an empty MLIR module
 #'
-#' Create a verified module with its own MLIR context. Use the module
+#' Create a verified module with a private or shared MLIR context. Use the module
 #' directly for interactive inspection or extract its assembly as text.
 #'
 #' @details
 #' Assignment shares the same native module. When its last R reference
-#' becomes unreachable, a finalizer can release the module and its context.
+#' becomes unreachable, a finalizer can release the module. Each module keeps
+#' its context alive until the module itself is released.
 #' Handles belong to the current R session. A serialized handle cannot
 #' be used after restoration. Save the assembly string instead.
 #'
+#' @param context A live [mlir_context()] to share across modules, or
+#'   `NULL` to create a private context for this module.
 #' @param x A live module created by `mlir_module()`.
 #' @param ... Additional arguments, currently ignored.
 #' @return `mlir_module()` returns an object of class `mlir_module`.
@@ -23,8 +26,8 @@
 #' @useDynLib mlir, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 #' @export
-mlir_module <- function() {
-  x <- cpp_module_create()
+mlir_module <- function(context = NULL) {
+  x <- cpp_module_create(context)
   class(x) <- "mlir_module"
   x
 }

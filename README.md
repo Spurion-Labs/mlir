@@ -29,9 +29,20 @@ text <- as.character(m)
 cat(text)
 ```
 
-Each call to `mlir_module()` creates a module and a context. Assigning
-`other <- m` shares that module. Once the last reference becomes unreachable,
-R can release the module and then its context during garbage collection.
+By default each module has a private context. To share MLIR resources
+such as types and attributes across independent modules, pass the same
+context to both constructors.
+
+```r
+ctx <- mlir_context()
+a <- mlir_module(context = ctx)
+b <- mlir_module(context = ctx)
+rm(ctx)
+print(b)  # Both modules retain the context.
+```
+
+Assigning `other <- m` shares an existing module. The context is released
+when its own handle and all modules using it have been finalized.
 
 Save the assembly string if you need to keep the representation across R
 sessions. A restored module handle is invalid.

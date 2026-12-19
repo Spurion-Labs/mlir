@@ -2,6 +2,7 @@
 
 S3method(as.character,mlir_module)
 S3method(print,mlir_module)
+export(mlir_context)
 export(mlir_module)
 importFrom(Rcpp,evalCpp)
 useDynLib(mlir, .registration = TRUE)

@@ -6,13 +6,16 @@
 \alias{print.mlir_module}
 \title{Create and inspect an empty MLIR module}
 \usage{
-mlir_module()
+mlir_module(context = NULL)
 
 \method{as.character}{mlir_module}(x, ...)
 
 \method{print}{mlir_module}(x, ...)
 }
 \arguments{
+\item{context}{A live \code{\link[=mlir_context]{mlir_context()}} to share across modules, or
+\code{NULL} to create a private context for this module.}
+
 \item{x}{A live module created by \code{mlir_module()}.}
 
 \item{...}{Additional arguments, currently ignored.}
@@ -23,12 +26,13 @@ mlir_module()
 string. \code{print()} displays the assembly and returns \code{x} invisibly.
 }
 \description{
-Create a verified module with its own MLIR context. Use the module
+Create a verified module with a private or shared MLIR context. Use the module
 directly for interactive inspection or extract its assembly as text.
 }
 \details{
 Assignment shares the same native module. When its last R reference
-becomes unreachable, a finalizer can release the module and its context.
+becomes unreachable, a finalizer can release the module. Each module keeps
+its context alive until the module itself is released.
 Handles belong to the current R session. A serialized handle cannot
 be used after restoration. Save the assembly string instead.
 }

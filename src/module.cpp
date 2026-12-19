@@ -1,20 +1,49 @@
 #include <Rcpp.h>
 #include <mlir-c/IR.h>
+#include <memory>
 #include <string>
 
 namespace {
-struct Module {
-  MlirContext context = mlirContextCreate();
-  MlirModule module = mlirModuleCreateEmpty(mlirLocationUnknownGet(context));
+struct Context {
+  MlirContext handle = mlirContextCreate();
 
-  Module() = default;
+  Context() = default;
+  Context(const Context&) = delete;
+  Context& operator=(const Context&) = delete;
+  ~Context() { mlirContextDestroy(handle); }
+};
+
+using SharedContext = std::shared_ptr<Context>;
+
+SEXP context_tag() {
+  return Rf_install("mlir::Context_v1");
+}
+
+SharedContext get_context(SEXP handle) {
+  if (Rf_isNull(handle)) return std::make_shared<Context>();
+  if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != context_tag()) {
+    Rcpp::stop("Invalid MLIR context. Supply an mlir_context or NULL.");
+  }
+  if (!R_ExternalPtrAddr(handle)) {
+    Rcpp::stop("MLIR context is no longer live. Create a new context in this session.");
+  }
+  return *Rcpp::XPtr<SharedContext>(handle);
+}
+
+struct Module {
+  SharedContext context;
+  MlirModule module;
+
+  explicit Module(const SharedContext& ctx)
+      : context(ctx),
+        module(mlirModuleCreateEmpty(mlirLocationUnknownGet(ctx->handle))) {}
+
   Module(const Module&) = delete;
   Module& operator=(const Module&) = delete;
 
   ~Module() {
-    // Operations in the module borrow resources from the context.
+    // The shared context is released after the destructor body runs.
     mlirModuleDestroy(module);
-    mlirContextDestroy(context);
   }
 
   void verify() const {
@@ -25,7 +54,7 @@ struct Module {
 };
 
 SEXP module_tag() {
-  return Rf_install("mlir::Module_v1");
+  return Rf_install("mlir::Module_v2");
 }
 
 struct Printer {
@@ -53,10 +82,18 @@ std::string assembly(const Module& owner) {
 } // namespace
 
 // [[Rcpp::export(rng = false)]]
-SEXP cpp_module_create() {
+SEXP cpp_context_create() {
+  Rcpp::XPtr<SharedContext> handle(static_cast<SharedContext*>(nullptr),
+                                  true, context_tag());
+  R_SetExternalPtrAddr(handle, new SharedContext(std::make_shared<Context>()));
+  return handle;
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_create(SEXP context) {
   // Register the finalizer before allocating the native owner.
   Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
-  R_SetExternalPtrAddr(handle, new Module());
+  R_SetExternalPtrAddr(handle, new Module(get_context(context)));
   handle->verify();
   return handle;
 }
