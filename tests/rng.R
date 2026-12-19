@@ -3,6 +3,9 @@ library(mlir)
 
 exercise_module <- function() {
   m <- mlir_module()
+  reg <- mlir_registry()
+  mlir_register(reg, c("arith", "func"))
+  invisible(mlir_context(reg))
   invisible(mlir_parse("module @rng {}"))
   invisible(mlir_module(mlir_context()))
   invisible(as.character(m))

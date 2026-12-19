@@ -29,7 +29,7 @@ native_test <- function(expected = NULL) {
   lib <- file.path(prefix, "lib")
   run("c++", c("-std=c++17", "-DNDEBUG", "-Isrc", paste0("-I", prefix, "/include"),
                "tools/check-native.cpp", "src/module.cpp", "src/diagnostics.cpp", paste0("-L", lib),
-               paste0("-Wl,-rpath,", lib), "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
+               paste0("-Wl,-rpath,", lib), "-lMLIRCAPIArith", "-lMLIRCAPIFunc", "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
                "-o", "check-native"))
   run("./check-native", expected = expected)
 }
@@ -77,6 +77,11 @@ main <- function() {
   mutate("src/diagnostics.cpp", "i < count", "i < 0")
   bridge_test("Missing original definition", "conditions")
   stopifnot(file.copy(file.path(root, "src/diagnostics.cpp"), "src/diagnostics.cpp",
+                      overwrite = TRUE))
+
+  mutate("src/registry.h", "if (unknown.empty())", "if (true)")
+  native_test("Partially registered invalid batch")
+  stopifnot(file.copy(file.path(root, "src/registry.h"), "src/registry.h",
                       overwrite = TRUE))
 
   # Check lifetime independently with assertions disabled.

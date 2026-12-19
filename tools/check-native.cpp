@@ -1,6 +1,7 @@
 // Standalone ownership regression test. Compile without R or Rcpp.
 #include "diagnostics.h"
 #include "module.h"
+#include "registry.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -8,7 +9,36 @@ void require(bool condition, const char* message) {
   if (!condition) throw std::runtime_error(message);
 }
 
+void check_registry() {
+  using namespace rmlir;
+  auto first = std::make_shared<Context>();
+  Context second;
+  const auto registered = mlirContextGetNumRegisteredDialects(first->get());
+  const auto loaded = mlirContextGetNumLoadedDialects(first->get());
+  {
+    Registry registry;
+    require(!registry.insert({"func", "unknown"}).empty(), "Unknown name accepted");
+    registry.append_to(first->get());
+    require(mlirContextGetNumRegisteredDialects(first->get()) == registered,
+            "Partially registered invalid batch");
+    require(registry.insert({"func", "arith"}).empty(), "Registration failed");
+    registry.append_to(first->get());
+    registry.append_to(second.get());
+  }
+  require(mlirContextGetNumRegisteredDialects(first->get()) == registered + 2,
+          "Registrations lost");
+  require(mlirContextGetNumLoadedDialects(first->get()) == loaded,
+          "Registration loaded a dialect prematurely");
+  Module parsed(first, "func.func private @f()");
+  parsed.verify(first->get());
+  require(mlirContextGetNumLoadedDialects(first->get()) > loaded,
+          "Parser did not load func");
+  require(mlirContextGetNumLoadedDialects(second.get()) == loaded,
+          "Loading leaked into another context");
+}
+
 int main() try {
+  check_registry();
   using namespace rmlir;
   auto owner = std::make_shared<Context>();
   std::weak_ptr<Context> lifetime = owner;

@@ -7,6 +7,13 @@ expected <- as.character(survivor)
 
 for (i in seq_len(100)) {
   # Exercise both a long-lived shared context and a short-lived one.
+  registry <- mlir_registry()
+  mlir_register(registry, c("arith", "func"))
+  registered <- mlir_context(registry)
+  rm(registry)
+  if (i %% 25 == 0) invisible(gc())
+  fn <- mlir_parse("func.func private @f()", registered)
+  rm(fn, registered)
   peer <- mlir_module(ctx)
   duplicate <- mlir_try(mlir_parse("module @outer { module @a {} module @a {} }", ctx))
   stopifnot(length(duplicate$error$notes) > 0L)
