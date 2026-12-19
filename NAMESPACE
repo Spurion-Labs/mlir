@@ -1,0 +1,3 @@
+useDynLib(mlir, .registration = TRUE)
+importFrom(Rcpp, evalCpp)
+export(mlir_empty_module)
