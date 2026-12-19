@@ -42,3 +42,21 @@ test_that("inspection rejects invalid or expired handles", {
   restored <- unserialize(serialize(mlir_module(), NULL))
   expect_identical(mlir_try(mlir_ops(restored))$error$reason, "expired")
 })
+
+test_that("inspection preserves operation order and depth across blocks", {
+  reg <- mlir_registry()
+  mlir_register(reg, c("func", "arith"))
+  m <- mlir_parse("func.func @blocks() {
+    return
+  ^bb1:
+    %x = arith.constant 2 : i32
+    %y = arith.addi %x, %x : i32
+    return
+  }", mlir_context(reg))
+
+  ops <- mlir_ops(m)
+  expect_identical(ops$name, c("builtin.module", "func.func", "func.return",
+                               "arith.constant", "arith.addi", "func.return"),
+                   info = "Incorrect operation order across blocks")
+  expect_identical(ops$depth, c(0L, 1L, 2L, 2L, 2L, 2L))
+})
