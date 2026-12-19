@@ -9,6 +9,7 @@ namespace rmlir {
 class Module {
  public:
   explicit Module(const SharedContext& owner);
+  Module(const SharedContext& owner, const std::string& source);
   Module(const Module&) = delete;
   Module& operator=(const Module&) = delete;
   ~Module();

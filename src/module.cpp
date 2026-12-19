@@ -1,4 +1,5 @@
 #include "module.h"
+#include <mlir-c/Diagnostics.h>
 #include <stdexcept>
 
 namespace rmlir {
@@ -18,11 +19,56 @@ void append_text(MlirStringRef part, void* data) noexcept {
     printer.failed = true;
   }
 }
+
+MlirLogicalResult capture_error(MlirDiagnostic diagnostic, void* data) noexcept {
+  if (mlirDiagnosticGetSeverity(diagnostic) != MlirDiagnosticError)
+    return mlirLogicalResultFailure();
+  auto& error = *static_cast<Printer*>(data);
+  if (error.text.empty()) {
+    mlirLocationPrint(mlirDiagnosticGetLocation(diagnostic), append_text, data);
+    append_text(mlirStringRefCreate(": ", 2), data);
+    mlirDiagnosticPrint(diagnostic, append_text, data);
+  }
+  return mlirLogicalResultSuccess();
+}
+
+// A shared context may outlive this call. Detach before the buffer expires.
+class ParseDiagnostics {
+ public:
+  explicit ParseDiagnostics(MlirContext context)
+      : context_(context),
+        id_(mlirContextAttachDiagnosticHandler(context_, capture_error,
+                                               &error_, nullptr)) {}
+  ParseDiagnostics(const ParseDiagnostics&) = delete;
+  ParseDiagnostics& operator=(const ParseDiagnostics&) = delete;
+  ~ParseDiagnostics() { mlirContextDetachDiagnosticHandler(context_, id_); }
+
+  std::string message() const {
+    if (error_.failed || error_.text.empty()) return "invalid assembly";
+    return error_.text;
+  }
+
+ private:
+  Printer error_;
+  MlirContext context_;
+  MlirDiagnosticHandlerID id_;
+};
 } // namespace
 
 Module::Module(const SharedContext& owner) : context_(owner) {
   if (!context_) throw std::invalid_argument("A module requires an MLIR context.");
   module_ = mlirModuleCreateEmpty(mlirLocationUnknownGet(context_->get()));
+}
+
+Module::Module(const SharedContext& owner, const std::string& source)
+    : context_(owner) {
+  if (!context_) throw std::invalid_argument("A module requires an MLIR context.");
+  ParseDiagnostics diagnostics(context_->get());
+  module_ = mlirModuleCreateParse(
+      context_->get(), mlirStringRefCreate(source.c_str(), source.size()));
+  if (mlirModuleIsNull(module_)) {
+    throw std::runtime_error("MLIR parse failed: " + diagnostics.message());
+  }
 }
 
 Module::~Module() {
@@ -38,7 +84,7 @@ void Module::verify(MlirContext requested) const {
     throw std::runtime_error("MLIR module does not belong to the requested context.");
   }
   if (!mlirOperationVerify(mlirModuleGetOperation(module_))) {
-    throw std::runtime_error("MLIR failed to verify the empty module.");
+    throw std::runtime_error("MLIR failed to verify the module.");
   }
 }
 

@@ -1,6 +1,6 @@
 # mlir
 
-Experimental R bindings to the MLIR C API. Create a verified empty module,
+Experimental R bindings to the MLIR C API. Create or parse a verified module,
 inspect it in the console and extract its textual assembly.
 
 ## Install on Ubuntu 24.04
@@ -46,6 +46,27 @@ when its own handle and all modules using it have been finalized.
 
 Save the assembly string if you need to keep the representation across R
 sessions. A restored module handle is invalid.
+
+## Parse assembly
+
+Use `mlir_parse()` for trusted MLIR text. Both constructors return an
+`mlir_module` with the same printing and lifetime behavior.
+
+```r
+ctx <- mlir_context()
+m <- mlir_parse("module @example {}", context = ctx)
+print(m)
+# module @example {
+# }
+
+copy <- mlir_parse(as.character(m))
+identical(as.character(copy), as.character(m))
+# [1] TRUE
+```
+
+The parser currently supports the builtin dialect. Invalid assembly raises
+an R error. Reuse the same context after correcting the source. MLIR may
+normalize whitespace and drop comments when printing.
 
 ## Development
 

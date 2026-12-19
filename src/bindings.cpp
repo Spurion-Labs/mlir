@@ -34,6 +34,17 @@ const Module& checked_module(SEXP handle) {
   }
   return *Rcpp::XPtr<Module>(handle);
 }
+
+SEXP make_module(SEXP context, const std::string* source) {
+  // Register the finalizer before allocating the native owner.
+  Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
+  const auto owner = Rf_isNull(context) ? std::make_shared<Context>()
+                                        : checked_context(context);
+  R_SetExternalPtrAddr(handle, source ? new Module(owner, *source)
+                                     : new Module(owner));
+  handle->verify(owner->get());
+  return handle;
+}
 } // namespace
 
 // [[Rcpp::export(rng = false)]]
@@ -46,13 +57,12 @@ SEXP cpp_context_create() {
 
 // [[Rcpp::export(rng = false)]]
 SEXP cpp_module_create(SEXP context) {
-  // Register the finalizer before allocating the native owner.
-  Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
-  const auto owner = Rf_isNull(context) ? std::make_shared<Context>()
-                                        : checked_context(context);
-  R_SetExternalPtrAddr(handle, new Module(owner));
-  handle->verify(owner->get());
-  return handle;
+  return make_module(context, nullptr);
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_parse(std::string source, SEXP context) {
+  return make_module(context, &source);
 }
 
 // [[Rcpp::export(rng = false)]]
