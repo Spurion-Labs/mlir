@@ -1,0 +1,27 @@
+#ifndef RMLIR_MODULE_H
+#define RMLIR_MODULE_H
+
+#include "context.h"
+#include <string>
+
+namespace rmlir {
+
+class Module {
+ public:
+  explicit Module(const SharedContext& owner);
+  Module(const Module&) = delete;
+  Module& operator=(const Module&) = delete;
+  ~Module();
+
+  void verify(MlirContext requested) const;
+  std::string assembly() const;
+
+ private:
+  // Keep the context alive through destruction of the module.
+  SharedContext context_;
+  MlirModule module_;
+};
+
+} // namespace rmlir
+
+#endif
