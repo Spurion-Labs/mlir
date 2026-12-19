@@ -28,10 +28,10 @@ mlir_call <- function(expr, call = sys.call(sys.parent())) {
 signal_failure <- function(result, call) {
   kind <- result$kind
   class <- paste0("mlir_error_", kind)
-  if (kind %in% c("handle", "context")) {
-    if (kind == "context") class <- c(class, "mlir_error_handle")
+  if (kind %in% c("handle", "context", "registry")) {
+    if (kind != "handle") class <- c(class, "mlir_error_handle")
     abort_mlir(result$message, class, reason = result$reason,
-               argument = if (kind == "context") "context" else "x", call = call)
+               argument = if (kind == "handle") "x" else kind, call = call)
   }
 
   errors <- Filter(function(d) identical(d$severity, "error"), result$diagnostics)
@@ -62,7 +62,8 @@ signal_failure <- function(result, call) {
 #' All package errors inherit from `mlir_error`, `error` and `condition`.
 #' Invalid arguments raise `mlir_error_input`. Invalid or expired handles
 #' raise `mlir_error_handle` with `argument` and `reason` fields. Context
-#' errors also inherit from `mlir_error_context`.
+#' and registry errors also inherit from `mlir_error_context` and
+#' `mlir_error_registry` respectively. Unknown dialects raise `mlir_error_dialect`.
 #' Parsing, verification and printing use `mlir_error_parse`,
 #' `mlir_error_verification` and `mlir_error_print` respectively.
 #' Unexpected C++ exceptions use `mlir_error_native` and retain their

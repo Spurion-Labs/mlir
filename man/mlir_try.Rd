@@ -22,7 +22,8 @@ are caught. Other R errors, warnings and interrupts propagate normally.
 All package errors inherit from \code{mlir_error}, \code{error} and \code{condition}.
 Invalid arguments raise \code{mlir_error_input}. Invalid or expired handles
 raise \code{mlir_error_handle} with \code{argument} and \code{reason} fields. Context
-errors also inherit from \code{mlir_error_context}.
+and registry errors also inherit from \code{mlir_error_context} and
+\code{mlir_error_registry} respectively. Unknown dialects raise \code{mlir_error_dialect}.
 Parsing, verification and printing use \code{mlir_error_parse},
 \code{mlir_error_verification} and \code{mlir_error_print} respectively.
 Unexpected C++ exceptions use \code{mlir_error_native} and retain their

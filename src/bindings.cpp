@@ -2,11 +2,27 @@
 #include "diagnostics.h"
 #include <climits>
 #include "module.h"
+#include "registry.h"
 
 namespace {
 using rmlir::Context;
 using rmlir::Module;
+using rmlir::Registry;
 using rmlir::SharedContext;
+
+SEXP registry_tag() {
+  return Rf_install("mlir::Registry_v1");
+}
+
+Registry& checked_registry(SEXP handle) {
+  if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != registry_tag()) {
+    throw rmlir::Failure("registry", "Supply a live MLIR registry.", "invalid");
+  }
+  if (!R_ExternalPtrAddr(handle)) {
+    throw rmlir::Failure("registry", "MLIR registry is no longer live.", "expired");
+  }
+  return *Rcpp::XPtr<Registry>(handle);
+}
 
 SEXP context_tag() {
   return Rf_install("mlir::Context_v1");
@@ -90,11 +106,29 @@ SEXP make_module(SEXP context, const std::string* source) {
 } // namespace
 
 // [[Rcpp::export(rng = false)]]
-SEXP cpp_context_create() {
-  Rcpp::XPtr<SharedContext> handle(static_cast<SharedContext*>(nullptr),
-                                  true, context_tag());
-  R_SetExternalPtrAddr(handle, new SharedContext(std::make_shared<Context>()));
+SEXP cpp_registry_create() {
+  Rcpp::XPtr<Registry> handle(static_cast<Registry*>(nullptr), true, registry_tag());
+  R_SetExternalPtrAddr(handle, new Registry());
   return handle;
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_registry_register(SEXP registry, std::vector<std::string> names) {
+  return run_native([&](rmlir::Diagnostics&) {
+    return Rcpp::wrap(checked_registry(registry).insert(names));
+  });
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_context_create(SEXP registry) {
+  return run_native([&](rmlir::Diagnostics&) -> SEXP {
+    Rcpp::XPtr<SharedContext> handle(static_cast<SharedContext*>(nullptr),
+                                    true, context_tag());
+    auto owner = std::make_shared<Context>();
+    if (!Rf_isNull(registry)) checked_registry(registry).append_to(owner->get());
+    R_SetExternalPtrAddr(handle, new SharedContext(std::move(owner)));
+    return handle;
+  });
 }
 
 // [[Rcpp::export(rng = false)]]

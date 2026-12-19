@@ -4,7 +4,11 @@
 \alias{mlir_context}
 \title{Create an MLIR context}
 \usage{
-mlir_context()
+mlir_context(registry = NULL)
+}
+\arguments{
+\item{registry}{An optional \code{\link[=mlir_registry]{mlir_registry()}}. Later registrations do not
+change this context. By default only the builtin dialect is available.}
 }
 \value{
 A session-local \code{mlir_context} handle for \code{\link[=mlir_module]{mlir_module()}}.
