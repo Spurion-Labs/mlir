@@ -33,3 +33,9 @@ test_that("invalid contexts fail before native access", {
   expect_error(mlir_module(restored), "no longer live")
   expect_s3_class(mlir_module(ctx), "mlir_module")
 })
+
+test_that("a temporary context outlives its R handle", {
+  m <- mlir_module(mlir_context())
+  invisible(gc())
+  expect_identical(as.character(m), as.character(mlir_module()))
+})
