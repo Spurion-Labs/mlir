@@ -19,7 +19,7 @@ mlir_module()
 }
 \value{
 \code{mlir_module()} returns an object of class \code{mlir_module}.
-\code{as.character()} return a single assembly
+\code{as.character()} returns a single assembly
 string. \code{print()} displays the assembly and returns \code{x} invisibly.
 }
 \description{
@@ -36,5 +36,6 @@ be used after restoration. Save the assembly string instead.
 m <- mlir_module()
 print(m)
 text <- as.character(m)
-cat(text)
+rm(m)
+cat(text)  # The string is independent of the module.
 }

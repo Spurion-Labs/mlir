@@ -12,13 +12,14 @@
 #' @param x A live module created by `mlir_module()`.
 #' @param ... Additional arguments, currently ignored.
 #' @return `mlir_module()` returns an object of class `mlir_module`.
-#'   `as.character()` return a single assembly
+#'   `as.character()` returns a single assembly
 #'   string. `print()` displays the assembly and returns `x` invisibly.
 #' @examples
 #' m <- mlir_module()
 #' print(m)
 #' text <- as.character(m)
-#' cat(text)
+#' rm(m)
+#' cat(text)  # The string is independent of the module.
 #' @useDynLib mlir, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 #' @export

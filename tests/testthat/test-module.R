@@ -31,3 +31,33 @@ test_that("invalid and restored handles fail before dereferencing", {
   restored <- unserialize(serialize(mlir_module(), NULL))
   expect_error(as.character(restored), "no longer live")
 })
+
+test_that("independent modules survive collection of their peers", {
+  first <- mlir_module()
+  second <- mlir_module()
+  expect_false(identical(first, second))
+  expected <- as.character(first)
+
+  for (i in seq_len(3)) {
+    temporary <- mlir_module()
+    expect_identical(as.character(temporary), expected)
+    rm(temporary)
+    invisible(gc())
+    expect_identical(as.character(first), expected)
+    expect_identical(as.character(second), expected)
+  }
+
+  rm(first)
+  invisible(gc())
+  expect_identical(as.character(second), expected)
+})
+
+test_that("restoring a handle does not invalidate the original", {
+  original <- mlir_module()
+  expected <- as.character(original)
+  restored <- unserialize(serialize(original, NULL))
+  expect_error(print(restored), "no longer live")
+  rm(restored)
+  invisible(gc())
+  expect_identical(as.character(original), expected)
+})
