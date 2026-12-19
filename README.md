@@ -64,9 +64,8 @@ identical(as.character(copy), as.character(m))
 # [1] TRUE
 ```
 
-The parser currently supports the builtin dialect. Invalid assembly raises
-an R error. Reuse the same context after correcting the source. MLIR may
-normalize whitespace and drop comments when printing.
+Invalid assembly raises an R error. Reuse the same context after correcting
+the source. MLIR may normalize whitespace and drop comments when printing.
 
 Catch `mlir_error_parse` to inspect the diagnostic without matching message text.
 Catch `mlir_error` to also handle invalid source arguments.
@@ -80,6 +79,30 @@ err$column
 err$diagnostic
 # [1] "expected operation name in quotes"
 ```
+
+## Register dialects
+
+The default context supports the builtin dialect. Register `func` and
+`arith` to parse a function that adds two 32-bit integers.
+
+```r
+registry <- mlir_registry()
+mlir_register(registry, c("arith", "func"))
+ctx <- mlir_context(registry)
+
+source <- "module {
+  func.func @add(%x: i32, %y: i32) -> i32 {
+    %sum = arith.addi %x, %y : i32
+    return %sum : i32
+  }
+}"
+m <- mlir_parse(source, context = ctx)
+print(m)
+```
+
+This parses and verifies the function without executing it. Each new
+context copies the current registrations and loads dialects on demand.
+Changes to the registry affect only contexts created afterward.
 
 ## Handle errors
 
@@ -133,7 +156,7 @@ until the last module is destroyed and reject a mismatched context.
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
 c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/diagnostics.cpp \
-  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
+  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIArith -lMLIRCAPIFunc -lMLIRCAPIIR -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
 
@@ -141,11 +164,12 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp s
 
 From the repository root, run `Rscript tools/check-mutations.R` with the
 development dependencies above. The base R runner builds temporary copies
-and checks three regressions.
+and checks four regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
 - Drop diagnostic notes. The R test must detect the missing definition site.
+- Apply part of a rejected registration batch. The registry must stay unchanged.
 - Retain an extra context owner. The standalone C++ test must detect the
   lifetime error even when compiled with `-DNDEBUG`.
 

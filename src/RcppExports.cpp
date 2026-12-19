@@ -10,12 +10,33 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
-// cpp_context_create
-SEXP cpp_context_create();
-RcppExport SEXP _mlir_cpp_context_create() {
+// cpp_registry_create
+SEXP cpp_registry_create();
+RcppExport SEXP _mlir_cpp_registry_create() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    rcpp_result_gen = Rcpp::wrap(cpp_context_create());
+    rcpp_result_gen = Rcpp::wrap(cpp_registry_create());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_registry_register
+SEXP cpp_registry_register(SEXP registry, std::vector<std::string> names);
+RcppExport SEXP _mlir_cpp_registry_register(SEXP registrySEXP, SEXP namesSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type registry(registrySEXP);
+    Rcpp::traits::input_parameter< std::vector<std::string> >::type names(namesSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_registry_register(registry, names));
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_context_create
+SEXP cpp_context_create(SEXP registry);
+RcppExport SEXP _mlir_cpp_context_create(SEXP registrySEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type registry(registrySEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_context_create(registry));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -63,7 +84,9 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_mlir_cpp_context_create", (DL_FUNC) &_mlir_cpp_context_create, 0},
+    {"_mlir_cpp_registry_create", (DL_FUNC) &_mlir_cpp_registry_create, 0},
+    {"_mlir_cpp_registry_register", (DL_FUNC) &_mlir_cpp_registry_register, 2},
+    {"_mlir_cpp_context_create", (DL_FUNC) &_mlir_cpp_context_create, 1},
     {"_mlir_cpp_module_create", (DL_FUNC) &_mlir_cpp_module_create, 1},
     {"_mlir_cpp_module_parse", (DL_FUNC) &_mlir_cpp_module_parse, 2},
     {"_mlir_cpp_module_text", (DL_FUNC) &_mlir_cpp_module_text, 1},

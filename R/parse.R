@@ -1,8 +1,9 @@
 #' Parse MLIR assembly
 #'
 #' Read trusted textual MLIR assembly into a new module. The parser uses
-#' the builtin dialect. Other dialects such as func and arith are not yet
-#' registered. Printing the module may normalize spacing and comments.
+#' the builtin dialect by default. Supply a context created with a
+#' [mlir_registry()] to enable additional dialects. Printing may normalize
+#' spacing and comments.
 #'
 #' @param source One non-empty character string containing MLIR assembly.
 #' @inheritParams mlir_module
