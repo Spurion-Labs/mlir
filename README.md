@@ -78,3 +78,17 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
   -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
+
+### Mutation testing
+
+From the repository root, run `python3 tools/check-mutations.py` with the
+development dependencies above. Python is only needed for this optional
+developer check. The runner builds temporary copies and checks two regressions.
+
+- Ignore a supplied R context and create a private one instead. The R test
+  must detect that the module belongs to a different context.
+- Retain an extra context owner. The standalone C++ test must detect the
+  lifetime error even when compiled with `-DNDEBUG`.
+
+Both baseline tests must pass. A surviving mutation, unexpected failure,
+build error or missing mutation site fails the command.
