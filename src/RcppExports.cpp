@@ -39,11 +39,23 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_module_belongs_to
+bool cpp_module_belongs_to(SEXP module, SEXP context);
+RcppExport SEXP _mlir_cpp_module_belongs_to(SEXP moduleSEXP, SEXP contextSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type module(moduleSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type context(contextSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_module_belongs_to(module, context));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_mlir_cpp_context_create", (DL_FUNC) &_mlir_cpp_context_create, 0},
     {"_mlir_cpp_module_create", (DL_FUNC) &_mlir_cpp_module_create, 1},
     {"_mlir_cpp_module_text", (DL_FUNC) &_mlir_cpp_module_text, 1},
+    {"_mlir_cpp_module_belongs_to", (DL_FUNC) &_mlir_cpp_module_belongs_to, 2},
     {NULL, NULL, 0}
 };
 

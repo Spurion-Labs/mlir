@@ -29,8 +29,12 @@ Module::~Module() {
   mlirModuleDestroy(module_);
 }
 
+bool Module::belongs_to(MlirContext requested) const {
+  return mlirContextEqual(mlirModuleGetContext(module_), requested);
+}
+
 void Module::verify(MlirContext requested) const {
-  if (!mlirContextEqual(mlirModuleGetContext(module_), requested)) {
+  if (!belongs_to(requested)) {
     throw std::runtime_error("MLIR module does not belong to the requested context.");
   }
   if (!mlirOperationVerify(mlirModuleGetOperation(module_))) {

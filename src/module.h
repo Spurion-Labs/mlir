@@ -13,6 +13,7 @@ class Module {
   Module& operator=(const Module&) = delete;
   ~Module();
 
+  bool belongs_to(MlirContext requested) const;
   void verify(MlirContext requested) const;
   std::string assembly() const;
 

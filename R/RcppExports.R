@@ -13,3 +13,7 @@ cpp_module_text <- function(handle) {
     .Call(`_mlir_cpp_module_text`, handle)
 }
 
+cpp_module_belongs_to <- function(module, context) {
+    .Call(`_mlir_cpp_module_belongs_to`, module, context)
+}
+
