@@ -1,9 +1,13 @@
 // Standalone ownership regression test. Compile without R or Rcpp.
 #include "module.h"
-#include <cassert>
+#include <iostream>
 #include <stdexcept>
 
-int main() {
+void require(bool condition, const char* message) {
+  if (!condition) throw std::runtime_error(message);
+}
+
+int main() try {
   using namespace rmlir;
   auto owner = std::make_shared<Context>();
   std::weak_ptr<Context> lifetime = owner;
@@ -13,14 +17,14 @@ int main() {
     {
       Module second(owner);
       owner.reset();
-      assert(!lifetime.expired());
+      require(!lifetime.expired(), "Context released while a module is live");
       first.verify(borrowed);
       second.verify(borrowed);
-      assert(first.assembly() == second.assembly());
+      require(first.assembly() == second.assembly(), "Empty assemblies differ");
     }
-    assert(!lifetime.expired());
+    require(!lifetime.expired(), "Context released while a module is live");
     first.verify(borrowed);
-    assert(!first.assembly().empty());
+    require(!first.assembly().empty(), "Missing module assembly");
 
     Context other;
     try {
@@ -30,7 +34,7 @@ int main() {
       // A structurally valid module must still reject an unrelated context.
     }
   }
-  assert(lifetime.expired());
+  require(lifetime.expired(), "Context retained after last module");
 
   try {
     Module invalid(nullptr);
@@ -38,4 +42,7 @@ int main() {
   } catch (const std::invalid_argument&) {
     return 0;
   }
+} catch (const std::exception& error) {
+  std::cerr << error.what() << '\n';
+  return 1;
 }
