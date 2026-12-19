@@ -9,19 +9,16 @@
 #' Handles belong to the current R session. A serialized handle cannot
 #' be used after restoration. Save the assembly string instead.
 #'
-#' Use `mlir_empty_module()` when only the text is needed. It releases
-#' the native resources before returning.
-#'
 #' @param x A live module created by `mlir_module()`.
 #' @param ... Additional arguments, currently ignored.
 #' @return `mlir_module()` returns an object of class `mlir_module`.
-#'   `as.character()` and `mlir_empty_module()` return a single assembly
+#'   `as.character()` return a single assembly
 #'   string. `print()` displays the assembly and returns `x` invisibly.
 #' @examples
 #' m <- mlir_module()
 #' print(m)
 #' text <- as.character(m)
-#' identical(text, mlir_empty_module())
+#' cat(text)
 #' @useDynLib mlir, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 #' @export
@@ -43,10 +40,4 @@ print.mlir_module <- function(x, ...) {
   text <- as.character(x)
   cat(text, if (endsWith(text, "\n")) "" else "\n", sep = "")
   invisible(x)
-}
-
-#' @rdname mlir_module
-#' @export
-mlir_empty_module <- function() {
-  cpp_empty_module()
 }

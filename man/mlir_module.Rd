@@ -4,7 +4,6 @@
 \alias{mlir_module}
 \alias{as.character.mlir_module}
 \alias{print.mlir_module}
-\alias{mlir_empty_module}
 \title{Create and inspect an empty MLIR module}
 \usage{
 mlir_module()
@@ -12,8 +11,6 @@ mlir_module()
 \method{as.character}{mlir_module}(x, ...)
 
 \method{print}{mlir_module}(x, ...)
-
-mlir_empty_module()
 }
 \arguments{
 \item{x}{A live module created by \code{mlir_module()}.}
@@ -22,7 +19,7 @@ mlir_empty_module()
 }
 \value{
 \code{mlir_module()} returns an object of class \code{mlir_module}.
-\code{as.character()} and \code{mlir_empty_module()} return a single assembly
+\code{as.character()} return a single assembly
 string. \code{print()} displays the assembly and returns \code{x} invisibly.
 }
 \description{
@@ -34,13 +31,10 @@ Assignment shares the same native module. When its last R reference
 becomes unreachable, a finalizer can release the module and its context.
 Handles belong to the current R session. A serialized handle cannot
 be used after restoration. Save the assembly string instead.
-
-Use \code{mlir_empty_module()} when only the text is needed. It releases
-the native resources before returning.
 }
 \examples{
 m <- mlir_module()
 print(m)
 text <- as.character(m)
-identical(text, mlir_empty_module())
+cat(text)
 }

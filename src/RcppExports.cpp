@@ -31,21 +31,10 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
-// cpp_empty_module
-std::string cpp_empty_module();
-RcppExport SEXP _mlir_cpp_empty_module() {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    rcpp_result_gen = Rcpp::wrap(cpp_empty_module());
-    return rcpp_result_gen;
-END_RCPP
-}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_mlir_cpp_module_create", (DL_FUNC) &_mlir_cpp_module_create, 0},
     {"_mlir_cpp_module_text", (DL_FUNC) &_mlir_cpp_module_text, 1},
-    {"_mlir_cpp_empty_module", (DL_FUNC) &_mlir_cpp_empty_module, 0},
     {NULL, NULL, 0}
 };
 

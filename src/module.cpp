@@ -71,10 +71,3 @@ std::string cpp_module_text(SEXP handle) {
   }
   return assembly(*Rcpp::XPtr<Module>(handle));
 }
-
-// [[Rcpp::export]]
-std::string cpp_empty_module() {
-  Module owner;
-  owner.verify();
-  return assembly(owner);
-}

@@ -9,7 +9,3 @@ cpp_module_text <- function(handle) {
     .Call(`_mlir_cpp_module_text`, handle)
 }
 
-cpp_empty_module <- function() {
-    .Call(`_mlir_cpp_empty_module`)
-}
-

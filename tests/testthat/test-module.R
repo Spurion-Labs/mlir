@@ -9,7 +9,6 @@ test_that("a module prints assembly and returns itself invisibly", {
   expect_identical(output, strsplit(text, "\n", fixed = TRUE)[[1]])
   expect_false(result$visible)
   expect_identical(result$value, m)
-  expect_identical(mlir_empty_module(), text)
 })
 
 test_that("aliases keep a module alive and text survives collection", {
@@ -20,7 +19,7 @@ test_that("aliases keep a module alive and text survives collection", {
   text <- as.character(alias)
   rm(alias)
   invisible(gc())
-  expect_identical(text, mlir_empty_module())
+  expect_identical(text, as.character(mlir_module()))
 })
 
 test_that("invalid and restored handles fail before dereferencing", {

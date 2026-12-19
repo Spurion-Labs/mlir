@@ -26,8 +26,7 @@ print(m)
 # }
 
 text <- as.character(m)
-identical(text, mlir_empty_module())
-# [1] TRUE
+cat(text)
 ```
 
 Each call to `mlir_module()` creates a module and a context. Assigning
@@ -35,8 +34,7 @@ Each call to `mlir_module()` creates a module and a context. Assigning
 R can release the module and then its context during garbage collection.
 
 Save the assembly string if you need to keep the representation across R
-sessions. A restored module handle is invalid. If you only need text,
-`mlir_empty_module()` returns it and immediately releases the native resources.
+sessions. A restored module handle is invalid.
 
 ## Development
 
