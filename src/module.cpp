@@ -1,5 +1,6 @@
 #include "module.h"
 #include "diagnostics.h"
+#include <algorithm>
 
 namespace rmlir {
 namespace {
@@ -59,6 +60,38 @@ std::string Module::assembly() const {
   mlirOperationPrint(mlirModuleGetOperation(module_), append_text, &printer);
   if (printer.failed) throw Failure("print", "Could not buffer MLIR assembly.");
   return printer.text;
+}
+
+Operations Module::operations() const {
+  // All handles are borrowed from this module. Only copied values escape.
+  struct Entry {
+    MlirOperation op;
+    int depth;
+  };
+  std::vector<Entry> pending{{mlirModuleGetOperation(module_), 0}};
+  Operations result;
+  while (!pending.empty()) {
+    const auto [op, depth] = pending.back();
+    pending.pop_back();
+    auto name = mlirIdentifierStr(mlirOperationGetName(op));
+    result.names.emplace_back(name.data, name.length);
+    result.depths.push_back(depth);
+
+    const auto start = pending.size();
+    for (intptr_t i = 0; i < mlirOperationGetNumRegions(op); ++i) {
+      auto region = mlirOperationGetRegion(op, i);
+      for (auto block = mlirRegionGetFirstBlock(region); !mlirBlockIsNull(block);
+           block = mlirBlockGetNextInRegion(block)) {
+        for (auto child = mlirBlockGetFirstOperation(block);
+             !mlirOperationIsNull(child); child = mlirOperationGetNextInBlock(child)) {
+          pending.push_back({child, depth + 1});
+        }
+      }
+    }
+    // Pop the first child next, leaving earlier siblings' order intact.
+    std::reverse(pending.begin() + start, pending.end());
+  }
+  return result;
 }
 
 } // namespace rmlir

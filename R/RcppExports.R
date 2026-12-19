@@ -29,3 +29,7 @@ cpp_module_belongs_to <- function(module, context) {
     .Call(`_mlir_cpp_module_belongs_to`, module, context)
 }
 
+cpp_module_ops <- function(handle) {
+    .Call(`_mlir_cpp_module_ops`, handle)
+}
+

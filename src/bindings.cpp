@@ -153,3 +153,12 @@ SEXP cpp_module_text(SEXP handle) {
 bool cpp_module_belongs_to(SEXP module, SEXP context) {
   return checked_module(module).belongs_to(checked_context(context)->get());
 }
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_ops(SEXP handle) {
+  return run_native([&](rmlir::Diagnostics&) {
+    auto ops = checked_module(handle).operations();
+    return Rcpp::List::create(Rcpp::_["name"] = ops.names,
+                              Rcpp::_["depth"] = ops.depths);
+  });
+}

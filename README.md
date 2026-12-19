@@ -104,6 +104,18 @@ This parses and verifies the function without executing it. Each new
 context copies the current registrations and loads dialects on demand.
 Changes to the registry affect only contexts created afterward.
 
+## Inspect nested operations
+
+Use `mlir_ops()` on the addition module above to see which operations
+are inside the function. Each row precedes its children. The outer module
+has depth zero.
+
+```r
+ops <- mlir_ops(m)
+ops$name[ops$depth == 2L]
+# [1] "arith.addi"  "func.return"
+```
+
 ## Handle errors
 
 Use `mlir_try()` for a value or a structured error. It catches only
