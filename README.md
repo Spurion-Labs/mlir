@@ -81,9 +81,9 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
 
 ### Mutation testing
 
-From the repository root, run `python3 tools/check-mutations.py` with the
-development dependencies above. Python is only needed for this optional
-developer check. The runner builds temporary copies and checks two regressions.
+From the repository root, run `Rscript tools/check-mutations.R` with the
+development dependencies above. The base R runner builds temporary copies
+and checks two regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
