@@ -8,6 +8,9 @@ expected <- as.character(survivor)
 for (i in seq_len(100)) {
   # Exercise both a long-lived shared context and a short-lived one.
   peer <- mlir_module(ctx)
+  duplicate <- mlir_try(mlir_parse("module @outer { module @a {} module @a {} }", ctx))
+  stopifnot(length(duplicate$error$notes) > 0L)
+  rm(duplicate)
   failed <- tryCatch(mlir_parse("module {", ctx), mlir_error_parse = identity)
   stopifnot(inherits(failed, "mlir_error_parse"), identical(failed$line, 1L))
   parsed <- mlir_parse("module @ok {}", ctx)

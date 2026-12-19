@@ -1,4 +1,5 @@
 // Standalone ownership regression test. Compile without R or Rcpp.
+#include "diagnostics.h"
 #include "module.h"
 #include <iostream>
 #include <stdexcept>
@@ -12,6 +13,19 @@ int main() try {
   auto owner = std::make_shared<Context>();
   std::weak_ptr<Context> lifetime = owner;
   const MlirContext borrowed = owner->get();
+  {
+    Diagnostics outer, inner;
+    DiagnosticScope capture(borrowed, outer);
+    {
+      DiagnosticScope nested(borrowed, inner);
+      mlirEmitError(mlirLocationUnknownGet(borrowed), "nested");
+    }
+    mlirEmitError(mlirLocationUnknownGet(borrowed), "first");
+    mlirEmitError(mlirLocationUnknownGet(borrowed), "second");
+    require(inner.size() == 1 && inner[0].message == "nested", "Handler leaked");
+    require(outer.size() == 2 && outer[0].message == "first" &&
+            outer[1].message == "second", "Diagnostic order changed");
+  }
   {
     Module first(owner);
     {

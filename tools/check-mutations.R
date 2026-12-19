@@ -28,13 +28,13 @@ native_test <- function(expected = NULL) {
   prefix <- Sys.getenv("MLIR_PREFIX", "/usr/lib/llvm-18")
   lib <- file.path(prefix, "lib")
   run("c++", c("-std=c++17", "-DNDEBUG", "-Isrc", paste0("-I", prefix, "/include"),
-               "tools/check-native.cpp", "src/module.cpp", paste0("-L", lib),
+               "tools/check-native.cpp", "src/module.cpp", "src/diagnostics.cpp", paste0("-L", lib),
                paste0("-Wl,-rpath,", lib), "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
                "-o", "check-native"))
   run("./check-native", expected = expected)
 }
 
-bridge_test <- function(expected = NULL) {
+bridge_test <- function(expected = NULL, filter = "context|conditions") {
   lib <- tempfile("library-")
   stopifnot(dir.create(lib))
   run(file.path(R.home("bin"), "R"),
@@ -45,10 +45,10 @@ bridge_test <- function(expected = NULL) {
     .libPaths(c(lib, .libPaths()))
     stopifnot(normalizePath(find.package("mlir")) ==
               normalizePath(file.path(lib, "mlir")))
-    testthat::test_dir("tests/testthat", filter = "context",
+    testthat::test_dir("tests/testthat", filter = commandArgs(TRUE)[2],
                        package = "mlir", load_package = "installed",
                        reporter = "summary", stop_on_failure = TRUE)
-  ', lib), expected)
+  ', lib, filter), expected)
 }
 
 main <- function() {
@@ -71,8 +71,15 @@ main <- function() {
   mutate("src/bindings.cpp", ": checked_context(context);",
          ": std::make_shared<Context>();")
   bridge_test("Supplied context ignored")
+  stopifnot(file.copy(file.path(root, "src/bindings.cpp"), "src/bindings.cpp",
+                      overwrite = TRUE))
 
-  # The standalone build does not compile bindings.cpp.
+  mutate("src/diagnostics.cpp", "i < count", "i < 0")
+  bridge_test("Missing original definition", "conditions")
+  stopifnot(file.copy(file.path(root, "src/diagnostics.cpp"), "src/diagnostics.cpp",
+                      overwrite = TRUE))
+
+  # Check lifetime independently with assertions disabled.
   mutate("src/module.cpp", "module_ = mlirModuleCreateEmpty",
          "static auto retained = context_;\n  module_ = mlirModuleCreateEmpty")
   native_test("Context retained after last module")
