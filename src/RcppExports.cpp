@@ -10,12 +10,22 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
-// cpp_module_create
-SEXP cpp_module_create();
-RcppExport SEXP _mlir_cpp_module_create() {
+// cpp_context_create
+SEXP cpp_context_create();
+RcppExport SEXP _mlir_cpp_context_create() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    rcpp_result_gen = Rcpp::wrap(cpp_module_create());
+    rcpp_result_gen = Rcpp::wrap(cpp_context_create());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_module_create
+SEXP cpp_module_create(SEXP context);
+RcppExport SEXP _mlir_cpp_module_create(SEXP contextSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type context(contextSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_module_create(context));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -31,7 +41,8 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_mlir_cpp_module_create", (DL_FUNC) &_mlir_cpp_module_create, 0},
+    {"_mlir_cpp_context_create", (DL_FUNC) &_mlir_cpp_context_create, 0},
+    {"_mlir_cpp_module_create", (DL_FUNC) &_mlir_cpp_module_create, 1},
     {"_mlir_cpp_module_text", (DL_FUNC) &_mlir_cpp_module_text, 1},
     {NULL, NULL, 0}
 };
