@@ -24,6 +24,9 @@ registered. Printing the module may normalize spacing and comments.
 
 Invalid R input for \code{source} raises \code{mlir_error_input}. Invalid assembly
 raises \code{mlir_error_parse} with \code{diagnostic}, \code{line} and \code{column} fields.
+The first error also supplies \code{severity}, \code{location} and \code{notes}. The
+\code{diagnostics} field contains all records, each with a message, severity,
+location, line, column and nested notes. See \code{\link[=mlir_try]{mlir_try()}} for recovery.
 Missing coordinates are \code{NA_integer_}. Both classes inherit from
 \code{mlir_error} and can be handled with \code{\link[=tryCatch]{tryCatch()}}.
 }

@@ -81,6 +81,30 @@ err$diagnostic
 # [1] "expected operation name in quotes"
 ```
 
+## Handle errors
+
+Use `mlir_try()` for a value or a structured error. It catches only
+`mlir_error` conditions, so unrelated errors still reach the caller.
+
+```r
+result <- mlir_try(mlir_parse("module @outer { module @a {} module @a {} }"))
+err <- result$error
+err$diagnostic
+# [1] "redefinition of symbol named 'a'"
+vapply(err$notes, function(note) note$column, integer(1))
+# [1] 30 17
+```
+
+Here the second note locates the original definition. Each note has its
+own message, severity, location and coordinates. Use `err$diagnostics`
+for the complete sequence. For targeted recovery, use base R handlers.
+
+```r
+tryCatch(mlir_parse("module {}", context = 42),
+         mlir_error_context = function(e) e$reason)
+# [1] "invalid"
+```
+
 ## Development
 
 Install testthat and roxygen2 to run the tests and regenerate documentation.
@@ -108,7 +132,7 @@ until the last module is destroyed and reject a mismatched context.
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
-c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
+c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/diagnostics.cpp \
   -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
@@ -117,10 +141,11 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp \
 
 From the repository root, run `Rscript tools/check-mutations.R` with the
 development dependencies above. The base R runner builds temporary copies
-and checks two regressions.
+and checks three regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
+- Drop diagnostic notes. The R test must detect the missing definition site.
 - Retain an extra context owner. The standalone C++ test must detect the
   lifetime error even when compiled with `-DNDEBUG`.
 

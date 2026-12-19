@@ -41,7 +41,7 @@ BEGIN_RCPP
 END_RCPP
 }
 // cpp_module_text
-std::string cpp_module_text(SEXP handle);
+SEXP cpp_module_text(SEXP handle);
 RcppExport SEXP _mlir_cpp_module_text(SEXP handleSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;

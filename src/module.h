@@ -7,13 +7,6 @@
 
 namespace rmlir {
 
-class ParseError : public std::runtime_error {
- public:
-  ParseError(const std::string& message, unsigned line, unsigned column)
-      : std::runtime_error(message), line(line), column(column) {}
-  const unsigned line;
-  const unsigned column;
-};
 
 class Module {
  public:
