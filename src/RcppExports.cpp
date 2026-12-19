@@ -10,19 +10,29 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
-// mlir_empty_module
-std::string mlir_empty_module();
-RcppExport SEXP _mlir_mlir_empty_module() {
+// cpp_module_create
+SEXP cpp_module_create();
+RcppExport SEXP _mlir_cpp_module_create() {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::RNGScope rcpp_rngScope_gen;
-    rcpp_result_gen = Rcpp::wrap(mlir_empty_module());
+    rcpp_result_gen = Rcpp::wrap(cpp_module_create());
+    return rcpp_result_gen;
+END_RCPP
+}
+// cpp_module_text
+std::string cpp_module_text(SEXP handle);
+RcppExport SEXP _mlir_cpp_module_text(SEXP handleSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_module_text(handle));
     return rcpp_result_gen;
 END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_mlir_mlir_empty_module", (DL_FUNC) &_mlir_mlir_empty_module, 0},
+    {"_mlir_cpp_module_create", (DL_FUNC) &_mlir_cpp_module_create, 0},
+    {"_mlir_cpp_module_text", (DL_FUNC) &_mlir_cpp_module_text, 1},
     {NULL, NULL, 0}
 };
 
