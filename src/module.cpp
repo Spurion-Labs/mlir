@@ -19,7 +19,7 @@ SEXP context_tag() {
   return Rf_install("mlir::Context_v1");
 }
 
-SharedContext get_context(SEXP handle) {
+SharedContext resolve_context(SEXP handle) {
   if (Rf_isNull(handle)) return std::make_shared<Context>();
   if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != context_tag()) {
     Rcpp::stop("Invalid MLIR context. Supply an mlir_context or NULL.");
@@ -34,9 +34,9 @@ struct Module {
   SharedContext context;
   MlirModule module;
 
-  explicit Module(const SharedContext& ctx)
-      : context(ctx),
-        module(mlirModuleCreateEmpty(mlirLocationUnknownGet(ctx->handle))) {}
+  explicit Module(const SharedContext& owner)
+      : context(owner),
+        module(mlirModuleCreateEmpty(mlirLocationUnknownGet(context->handle))) {}
 
   Module(const Module&) = delete;
   Module& operator=(const Module&) = delete;
@@ -46,7 +46,11 @@ struct Module {
     mlirModuleDestroy(module);
   }
 
-  void verify() const {
+  void verify(MlirContext requested) const {
+    // A valid empty module can still belong to the wrong context.
+    if (!mlirContextEqual(mlirModuleGetContext(module), requested)) {
+      Rcpp::stop("MLIR module does not belong to the requested context.");
+    }
     if (!mlirOperationVerify(mlirModuleGetOperation(module))) {
       Rcpp::stop("MLIR failed to verify the empty module.");
     }
@@ -93,8 +97,9 @@ SEXP cpp_context_create() {
 SEXP cpp_module_create(SEXP context) {
   // Register the finalizer before allocating the native owner.
   Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
-  R_SetExternalPtrAddr(handle, new Module(get_context(context)));
-  handle->verify();
+  const auto owner = resolve_context(context);
+  R_SetExternalPtrAddr(handle, new Module(owner));
+  handle->verify(owner->handle);
   return handle;
 }
 
