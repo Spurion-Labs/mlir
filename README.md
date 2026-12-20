@@ -3,12 +3,12 @@
 Our goal is to make modern compiler infrastructure accessible to R package developers.
 
 **mlir** lets you inspect [MLIR](https://mlir.llvm.org/) programs in R.
-The package uses a relational model with three tables for operations,
-value definitions and operand uses.
+Three related data frames describe the operations in a module, the values
+they define and where those values are used.
 
 - `mlir_parse()` parses MLIR text and verifies the module.
 - `mlir_ops()` lists the operations in a program.
-- `mlir_values()` lists each operation result and block argument with its type.
+- `mlir_values()` lists operation results and block arguments, with types as text.
 - `mlir_uses()` tells you where each operation gets its inputs.
 
 ## Example
@@ -27,7 +27,7 @@ m <- mlir_parse("func.func @add(%x: i32, %y: i32) -> i32 {
 }", context = mlir_context(reg))
 ```
 
-Count how often the function uses each argument, without running it.
+Count how often this function reads each argument without running it.
 
 ```r
 uses <- mlir_uses(m)
@@ -43,10 +43,10 @@ data.frame(
 The function adds `x` to itself. Change the second `%x` on the addition
 line to `%y` and both counts become one.
 
-Within one unchanged module, join definitions to uses by `source`, `result`,
-`block` and `argument`. Both `source` and `consumer` refer to rows in `mlir_ops()`.
+In this relational model, join definitions to uses by `source`, `result`,
+`block` and `argument`. Use tables from the same unchanged module.
 
-[Trace the addition and join the tables in base R →](inst/guides/inspect.md#join-definitions-to-uses)
+[Trace the addition and join the tables in base R →](inst/guides/inspect.md)
 
 ## Install on Ubuntu 24.04
 

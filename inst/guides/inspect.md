@@ -145,9 +145,10 @@ same unchanged module.
 result, `source` identifies the producer. For a block argument, it identifies
 the operation that owns the block. Both refer to original `mlir_ops()` rows.
 
-Use the modified module `m2` above, where the addition reads `%x` twice.
+Use `m2` from [Try a change](#try-a-change), where the addition reads `%x` twice.
 The two arguments and the sum are three distinct definitions, even though
-all three have the same type.
+all three have the same type. The `type` column contains MLIR text. For
+example, `i32` describes a 32-bit integer.
 
 ```r
 ops <- mlir_ops(m2)
@@ -181,7 +182,13 @@ joined[c("source", "argument", "type", "operation", "operand")]
 
 The first argument supplies both inputs. The second has no consumer, so
 the left join keeps it with missing input fields. The sum supplies the
-return. To find unused definitions directly, use `is.na(joined$consumer)`.
+return. To list only the unused definitions, keep rows with no consumer.
+
+```r
+joined[is.na(joined$consumer), c("source", "argument", "type")]
+#   source argument type
+# 3      2        2  i32
+```
 
 If you plan to sort or filter `ops`, save the original row numbers first
 with `ops$op_id <- seq_len(nrow(ops))`. You can then match `source` and
