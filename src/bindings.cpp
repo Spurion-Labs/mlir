@@ -2,6 +2,7 @@
 #include "diagnostics.h"
 #include <climits>
 #include "module.h"
+#include "integer_columns.h"
 #include "registry.h"
 
 namespace {
@@ -160,5 +161,22 @@ SEXP cpp_module_ops(SEXP handle) {
     auto ops = checked_module(handle).operations();
     return Rcpp::List::create(Rcpp::_["name"] = ops.names,
                               Rcpp::_["depth"] = ops.depths);
+  });
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_uses(SEXP handle) {
+  return run_native([&](rmlir::Diagnostics&) {
+    const auto& module = checked_module(handle);
+    rmlir::IntegerColumns<6> output({"consumer", "operand", "source", "result",
+                                     "block", "argument"});
+    module.visit_uses([&](size_t n) { output.allocate(n); },
+                      [&](const rmlir::OperandUse& use) {
+      output.append({use.consumer, use.operand, use.source,
+                     use.result ? use.result : NA_INTEGER,
+                     use.block ? use.block : NA_INTEGER,
+                     use.argument ? use.argument : NA_INTEGER});
+    });
+    return output.finish();
   });
 }

@@ -34,7 +34,7 @@ native_test <- function(expected = NULL) {
   run("./check-native", expected = expected)
 }
 
-bridge_test <- function(expected = NULL, filter = "context|conditions|ops") {
+bridge_test <- function(expected = NULL, filter = "context|conditions|ops|uses") {
   lib <- tempfile("library-")
   stopifnot(dir.create(lib))
   run(file.path(R.home("bin"), "R"),
@@ -88,6 +88,21 @@ main <- function() {
   bridge_test("Incorrect operation order across blocks", "ops")
   stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
                       overwrite = TRUE))
+
+  mutate("src/module.cpp", "position(mlirOpResultGetResultNumber(value))", "1")
+  bridge_test("Incorrect SSA result number", "uses")
+  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+                      overwrite = TRUE))
+
+  # Force both count mismatches. Reject them before writing past the end
+  # or returning an incompletely initialized R vector.
+  for (delta in c(-1L, 1L)) {
+    mutate("src/module.cpp", "allocate(count);",
+           if (delta < 0) "allocate(count ? count - 1 : 0);" else "allocate(count + 1);")
+    bridge_test(if (delta < 0) "Too many rows for table." else "Incomplete table.", "uses")
+    stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+                        overwrite = TRUE))
+  }
 
   # Check lifetime independently with assertions disabled.
   mutate("src/module.cpp", "module_ = mlirModuleCreateEmpty",

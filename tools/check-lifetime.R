@@ -12,11 +12,17 @@ for (i in seq_len(100)) {
   registered <- mlir_context(registry)
   rm(registry)
   if (i %% 25 == 0) invisible(gc())
-  fn <- mlir_parse("func.func private @f()", registered)
+  fn <- mlir_parse("func.func @double(%x: i32) -> i32 {
+    %y = arith.addi %x, %x : i32
+    return %y : i32
+  }", registered)
+  uses <- mlir_uses(fn)
   snapshot <- mlir_ops(fn)
   rm(fn, registered)
   if (i %% 25 == 0) invisible(gc())
-  stopifnot(identical(snapshot$name, c("builtin.module", "func.func")))
+  stopifnot(identical(snapshot$name, c("builtin.module", "func.func",
+                                        "arith.addi", "func.return")),
+            identical(uses$source, c(2L, 2L, 3L)))
   peer <- mlir_module(ctx)
   duplicate <- mlir_try(mlir_parse("module @outer { module @a {} module @a {} }", ctx))
   stopifnot(length(duplicate$error$notes) > 0L)
