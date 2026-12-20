@@ -1,10 +1,48 @@
 # mlir
 
-The experimental `mlir` R package lets you parse and inspect programs written
-in MLIR (Multi-Level Intermediate Representation). You can explore which
-operations a function contains and trace where each input comes from.
+**Explore compiler internals with R data frames.**
+
+You already know how to ask questions about data. What if the data were
+the steps in a program?
+
+```r
+add <- function(x, y) x + y
+add(2L, 3L)
+# [1] 5
+```
+
+Now suppose someone accidentally writes `x + x`. A test with two equal
+inputs would still pass. **Can you tell whether the addition uses both
+arguments without running it?**
+
+Compilers use an *intermediate representation* (IR) to describe a program
+in a form they can analyze and transform. MLIR (Multi-Level Intermediate
+Representation) is a framework for building these representations.
+The `mlir` package turns the structure of an MLIR program into ordinary
+R data frames you can filter, count and join.
+
+For a simple integer addition written in MLIR, you can see the entire
+function in four rows.
+
+```text
+            name depth
+1 builtin.module     0
+2      func.func     1
+3     arith.addi     2
+4    func.return     2
+```
+
+One table tells you **what's in the program**. A second tells you **how
+the steps connect**. Follow the return in row 4 back to the addition in
+row 3, then follow the addition back to its two inputs. You can do all
+of this without running the program or writing C++.
+
+**Current scope.** This experimental package reads, verifies and inspects
+MLIR text. You supply the MLIR yourself. It doesn't translate R functions
+into MLIR or speed up your R code.
 
 [Install](#install-on-ubuntu-2404) · [Trace an addition](#trace-an-addition) ·
+[Work with modules](#create-and-inspect-a-module) ·
 [Handle errors](#handle-errors) · [Development](#development)
 
 ## Install on Ubuntu 24.04
@@ -19,70 +57,23 @@ R CMD INSTALL .
 The build targets Linux with LLVM 18. Set `MLIR_PREFIX` if LLVM is installed
 outside `/usr/lib/llvm-18`.
 
-## Create and inspect a module
-
-```r
-library(mlir)
-
-m <- mlir_module()
-print(m)
-# module {
-# }
-
-text <- as.character(m)
-cat(text)
-```
-
-### Share a context
-
-By default each module has a private context. To share MLIR resources
-such as types and attributes across independent modules, pass the same
-context to both constructors.
-
-```r
-ctx <- mlir_context()
-a <- mlir_module(context = ctx)
-b <- mlir_module(context = ctx)
-rm(ctx)
-print(b)  # Both modules retain the context.
-```
-
-Assigning `other <- m` shares an existing module. The context is released
-when its own handle and all modules using it have been finalized.
-
-Save the assembly string if you need to keep the representation across R
-sessions. A restored module handle is invalid.
-
-## Parse assembly
-
-Use `mlir_parse()` for trusted MLIR text. Both constructors return an
-`mlir_module` with the same printing and lifetime behavior.
-
-```r
-ctx <- mlir_context()
-m <- mlir_parse("module @example {}", context = ctx)
-print(m)
-# module @example {
-# }
-
-copy <- mlir_parse(as.character(m))
-identical(as.character(copy), as.character(m))
-# [1] TRUE
-```
-
-Invalid assembly raises an R error. Reuse the same context after correcting
-the source. MLIR may normalize whitespace and drop comments when printing.
-
 ## Trace an addition
 
-Which operation produces the value returned by `@add`? Run the following
-examples in order to find out without executing the function.
+Let's write the addition from the opening example in MLIR. We'll keep
+it simple and use two individual integers. R's `+` also works on vectors.
 
-### Parse the function
+Read the code from the inside out. `arith.addi` adds `%x` and `%y` and
+names the result `%sum`. The next line returns it. The function `@add`
+sits inside a module, a container for the program.
 
-A dialect groups related operations. The default context supports builtin
-operations such as `module`. Register `func` for the function and its return,
-and `arith` for the addition. Here `i32` means a 32-bit integer.
+### Read the function into R
+
+Parsing turns text into a structure you can inspect. A *context* keeps
+track of the kinds of operations the parser understands.
+
+A dialect groups related operations. The default context supports
+built-in operations such as `module`. Register `func` for the function
+and its return, and `arith` for the addition. Here `i32` means a 32-bit integer.
 
 ```r
 library(mlir)
@@ -152,6 +143,80 @@ The first two rows trace the addition back to `%x` and `%y`. These are
 arguments 1 and 2 of the function's entry block, so `source` points to the
 function (operation 2) and `result` is `NA`. An input used twice gets two
 rows. Unused values get none.
+
+### Try a change
+
+What happens if the function adds `%x` to itself? Change just the inputs
+of the addition, parse the new text and count how often each argument
+appears. Use `tabulate()` with two bins so an unused argument shows up
+as zero. It ignores the `NA` for the return.
+
+```r
+twice <- sub("addi %x, %y", "addi %x, %x", source, fixed = TRUE)
+m2 <- mlir_parse(twice, context = ctx)
+tabulate(uses$argument, nbins = 2)
+# [1] 1 1
+tabulate(mlir_uses(m2)$argument, nbins = 2)
+# [1] 2 0
+```
+
+The function still declares two arguments. The first now supplies both
+inputs to the addition, and the second goes unused. The operation names
+alone wouldn't tell you that.
+
+## Create and inspect a module
+
+```r
+library(mlir)
+
+m <- mlir_module()
+print(m)
+# module {
+# }
+
+text <- as.character(m)
+cat(text)
+```
+
+### Share a context
+
+By default each module has a private context. To share MLIR resources
+such as types and attributes across independent modules, pass the same
+context to both constructors.
+
+```r
+ctx <- mlir_context()
+a <- mlir_module(context = ctx)
+b <- mlir_module(context = ctx)
+rm(ctx)
+print(b)  # Both modules retain the context.
+```
+
+Assigning `other <- m` shares an existing module. The context is released
+when its own handle and all modules using it have been finalized.
+
+Save the assembly string if you need to keep the representation across R
+sessions. A restored module handle is invalid.
+
+## Parse assembly
+
+Use `mlir_parse()` for trusted MLIR text. Both constructors return an
+`mlir_module` with the same printing and lifetime behavior.
+
+```r
+ctx <- mlir_context()
+m <- mlir_parse("module @example {}", context = ctx)
+print(m)
+# module @example {
+# }
+
+copy <- mlir_parse(as.character(m))
+identical(as.character(copy), as.character(m))
+# [1] TRUE
+```
+
+Invalid assembly raises an R error. Reuse the same context after correcting
+the source. MLIR may normalize whitespace and drop comments when printing.
 
 ## Handle errors
 
