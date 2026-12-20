@@ -247,6 +247,12 @@ SEXP cpp_module_attributes(SEXP handle) {
     columns.attr("names") = Rcpp::CharacterVector::create("operation", "name", "value");
     const auto rows = module.attributes();
     if (rows.size() > R_XLEN_T_MAX) throw rmlir::Failure("native", "Too many attributes.");
+    for (const auto& row : rows) {
+      if (row.name.find('\0') != std::string::npos)
+        throw rmlir::Failure("native", "R cannot represent an attribute name containing a zero byte.");
+      if (row.name.size() > INT_MAX || row.value.size() > INT_MAX)
+        throw rmlir::Failure("native", "Attribute text exceeds the R string length limit.");
+    }
     const R_xlen_t n = rows.size();
     // Keep each column reachable and release the snapshot on R allocation errors.
     Rcpp::unwindProtect([&]() -> SEXP {
