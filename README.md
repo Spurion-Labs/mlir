@@ -1,7 +1,11 @@
 # mlir
 
-Experimental R bindings to the MLIR C API. Create or parse a verified module,
-inspect it in the console and extract its textual assembly.
+The experimental `mlir` R package lets you parse and inspect programs written
+in MLIR (Multi-Level Intermediate Representation). You can explore which
+operations a function contains and trace where each input comes from.
+
+[Install](#install-on-ubuntu-2404) · [Trace an addition](#trace-an-addition) ·
+[Handle errors](#handle-errors) · [Development](#development)
 
 ## Install on Ubuntu 24.04
 
@@ -12,8 +16,8 @@ sudo apt install r-base-dev r-cran-rcpp llvm-18-dev libmlir-18-dev
 R CMD INSTALL .
 ```
 
-The build targets Linux with LLVM 18. Set MLIR_PREFIX if LLVM is installed
-outside /usr/lib/llvm-18.
+The build targets Linux with LLVM 18. Set `MLIR_PREFIX` if LLVM is installed
+outside `/usr/lib/llvm-18`.
 
 ## Create and inspect a module
 
@@ -28,6 +32,8 @@ print(m)
 text <- as.character(m)
 cat(text)
 ```
+
+### Share a context
 
 By default each module has a private context. To share MLIR resources
 such as types and attributes across independent modules, pass the same
@@ -67,25 +73,19 @@ identical(as.character(copy), as.character(m))
 Invalid assembly raises an R error. Reuse the same context after correcting
 the source. MLIR may normalize whitespace and drop comments when printing.
 
-Catch `mlir_error_parse` to inspect the diagnostic without matching message text.
-Catch `mlir_error` to also handle invalid source arguments.
+## Trace an addition
+
+Which operation produces the value returned by `@add`? Run the following
+examples in order to find out without executing the function.
+
+### Parse the function
+
+A dialect groups related operations. The default context supports builtin
+operations such as `module`. Register `func` for the function and its return,
+and `arith` for the addition. Here `i32` means a 32-bit integer.
 
 ```r
-err <- tryCatch(mlir_parse("module {"), mlir_error_parse = identity)
-err$line
-# [1] 1
-err$column
-# [1] 7
-err$diagnostic
-# [1] "expected operation name in quotes"
-```
-
-## Register dialects
-
-The default context supports the builtin dialect. Register `func` and
-`arith` to parse a function that adds two 32-bit integers.
-
-```r
+library(mlir)
 registry <- mlir_registry()
 mlir_register(registry, c("arith", "func"))
 ctx <- mlir_context(registry)
@@ -100,25 +100,35 @@ m <- mlir_parse(source, context = ctx)
 print(m)
 ```
 
-This parses and verifies the function without executing it. Each new
-context copies the current registrations and loads dialects on demand.
+`mlir_parse()` checks the function as it reads it. Each new context
+copies the current registrations and loads dialects on demand.
 Changes to the registry affect only contexts created afterward.
 
-## Inspect nested operations
+When you print the module, MLIR may rename `%x`, `%y` and `%sum` to
+`%arg0`, `%arg1` and `%0`. The connections between operations stay the same.
 
-Use `mlir_ops()` on the addition module above to see which operations
-are inside the function. Each row precedes its children. The outer module
-has depth zero.
+### Read the operation table
+
+`mlir_ops()` lists each operation before its children. The row number
+identifies the operation. The depth counts how many operations enclose it.
 
 ```r
 ops <- mlir_ops(m)
-ops$name[ops$depth == 2L]
-# [1] "arith.addi"  "func.return"
+ops
+#             name depth
+# 1 builtin.module     0
+# 2      func.func     1
+# 3     arith.addi     2
+# 4    func.return     2
 ```
 
-## Trace operands to their sources
+Rows 3 and 4 are both inside the function. To see how they are connected,
+follow the value `%sum` from the addition to the return.
 
-For the same addition, trace each input using row numbers from `mlir_ops(m)`.
+### Follow the inputs
+
+Each row of `mlir_uses()` describes one input (operand). Look up both
+`consumer` and `source` in the operation table for the same module.
 
 ```r
 uses <- mlir_uses(m)
@@ -129,11 +139,34 @@ uses
 # 3        4       1      3      1    NA       NA
 ```
 
-The addition (row 3) reads arguments 1 and 2 of the function (row 2).
-The return (row 4) reads the first result of the addition. All indices
-start at one. Unused values have no rows.
+Read the last row first. The return (operation 4) takes its first input
+from result 1 of operation 3. You can look up that producer by name in R.
+
+```r
+returned <- uses[uses$consumer == 4L, ]
+ops$name[returned$source]
+# [1] "arith.addi"
+```
+
+The first two rows trace the addition back to `%x` and `%y`. These are
+arguments 1 and 2 of the function's entry block, so `source` points to the
+function (operation 2) and `result` is `NA`. An input used twice gets two
+rows. Unused values get none.
 
 ## Handle errors
+
+Catch `mlir_error_parse` to inspect the diagnostic without matching message text.
+Catch `mlir_error` to also handle invalid source arguments.
+
+```r
+err <- tryCatch(mlir_parse("module {"), mlir_error_parse = identity)
+err$line
+# [1] 1
+err$column
+# [1] 7
+err$diagnostic
+# [1] "expected operation name in quotes"
+```
 
 Use `mlir_try()` for a value or a structured error. It catches only
 `mlir_error` conditions, so unrelated errors still reach the caller.

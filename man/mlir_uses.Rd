@@ -41,5 +41,10 @@ m <- mlir_parse("func.func @sum() -> i32 {
 ops <- mlir_ops(m)
 uses <- mlir_uses(m)
 uses
-ops$name[uses$source]
+# Which operation produced the returned value?
+returned <- uses[ops$name[uses$consumer] == "func.return", ]
+ops$name[returned$source]
+}
+\seealso{
+\code{\link[=mlir_ops]{mlir_ops()}} to look up operation names by row number.
 }

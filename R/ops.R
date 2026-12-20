@@ -9,6 +9,7 @@
 #'   qualified operation name (character) and `depth` is the number of
 #'   enclosing operations (integer). The first row is always `builtin.module`
 #'   at depth zero.
+#' @seealso [mlir_uses()] to trace the inputs of each operation.
 #' @examples
 #' reg <- mlir_registry()
 #' mlir_register(reg, c("func", "arith"))
