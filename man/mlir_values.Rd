@@ -38,5 +38,5 @@ key <- c("source", "result", "block", "argument")
 merge(values, mlir_uses(m), by = key, all.x = TRUE)
 }
 \seealso{
-\code{\link[=mlir_uses]{mlir_uses()}} for the operands that refer to these definitions.
+\code{\link[=mlir_types]{mlir_types()}} for structured type metadata and \code{\link[=mlir_uses]{mlir_uses()}} for the operands that refer to these definitions.
 }

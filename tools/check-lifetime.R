@@ -16,6 +16,8 @@ for (i in seq_len(100)) {
     %y = arith.addi %x, %x : i32
     return %y : i32
   }", registered)
+  types <- mlir_types(mlir_parse(
+    "func.func @shape(%x: tensor<?xvector<4xf64>>) { return }", registered))
   values <- mlir_values(fn)
   uses <- mlir_uses(fn)
   snapshot <- mlir_ops(fn)
@@ -23,6 +25,8 @@ for (i in seq_len(100)) {
   if (i %% 25 == 0) invisible(gc())
   stopifnot(identical(snapshot$name, c("builtin.module", "func.func",
                                         "arith.addi", "func.return")),
+            identical(types$shape, list(NA_real_, 4, NULL)),
+            identical(types$element_type, c("vector<4xf64>", "f64", NA)),
             identical(values$type, c("i32", "i32")),
             identical(uses$source, c(2L, 2L, 3L)))
   peer <- mlir_module(ctx)

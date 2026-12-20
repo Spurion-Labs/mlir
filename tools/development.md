@@ -43,12 +43,17 @@ After installing this checkout on Linux with glibc and `prlimit`, run
 opt-in test launches two R workers with a 2 GiB address-space cap each.
 It needs about 500 MiB of resident memory on the tested Ubuntu setup.
 
-Each worker parses one million additions. The first leaves about 10 MiB
-free under a 64 MiB R vector heap limit. The second restricts additional
-address space to 1 MiB after parsing. Each inspection must fail three
-times with the expected allocation error. After releasing the pressure,
-both inspections must succeed on the same module. The test checks the
-returned tables again after dropping the module and forcing collection.
+The first worker checks a nested type snapshot with garbage collection at
+every allocation. Both workers then inspect 24,000 distinct tensor shapes
+with a shared element type, followed by one million additions in a separate
+module. The 64 dimensions per tensor make the shape vectors alone exceed
+the first worker's remaining 10 MiB under a 64 MiB R vector heap limit.
+The second worker restricts additional address space to 1 MiB after parsing.
+
+Each inspection must fail three times with the expected allocation error.
+After releasing the pressure, each must succeed on the same module. The
+test checks the returned tables after dropping the module and forcing
+collection, including the last dimension of every tensor.
 
 These limits target R 4.3.3 on Ubuntu 24.04. Allocator behavior and error
 messages can vary across platforms. The test covers recoverable allocation

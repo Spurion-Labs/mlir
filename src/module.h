@@ -3,6 +3,7 @@
 
 #include "context.h"
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -24,6 +25,15 @@ struct Definition {
   int source, result, block, argument, type_index;
 };
 
+struct TypeInfo {
+  std::string type;
+  const char* kind = "other";
+  int bit_width = 0;
+  // A missing shape has no known rank. A missing dimension is dynamic.
+  std::optional<std::vector<std::optional<int64_t>>> shape;
+  int element = 0;
+};
+
 class Module {
  public:
   explicit Module(const SharedContext& owner);
@@ -36,6 +46,7 @@ class Module {
   void verify(MlirContext requested) const;
   std::string assembly() const;
   Operations operations() const;
+  std::vector<TypeInfo> types() const;
   // Type indices refer to the returned dictionary of printed types.
   std::vector<std::string> visit_values(
       const std::function<void(size_t)>& allocate,
