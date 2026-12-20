@@ -31,3 +31,6 @@ ops <- mlir_ops(m)
 ops
 ops$name[ops$depth == 2L]
 }
+\seealso{
+\code{\link[=mlir_uses]{mlir_uses()}} to trace the inputs of each operation.
+}

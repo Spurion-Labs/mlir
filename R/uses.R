@@ -16,6 +16,7 @@
 #'   * `block` counts blocks across the source operation's regions in order,
 #'     restarting at one for each source operation.
 #'   * `argument` is the position in that block's argument list.
+#' @seealso [mlir_ops()] to look up operation names by row number.
 #' @examples
 #' reg <- mlir_registry()
 #' mlir_register(reg, c("func", "arith"))
@@ -28,7 +29,9 @@
 #' ops <- mlir_ops(m)
 #' uses <- mlir_uses(m)
 #' uses
-#' ops$name[uses$source]
+#' # Which operation produced the returned value?
+#' returned <- uses[ops$name[uses$consumer] == "func.return", ]
+#' ops$name[returned$source]
 #' @export
 mlir_uses <- function(x) {
   as.data.frame(mlir_call(cpp_module_uses(x)), stringsAsFactors = FALSE)
