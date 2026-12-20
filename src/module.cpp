@@ -2,6 +2,7 @@
 #include "diagnostics.h"
 #include <algorithm>
 #include <climits>
+#include <limits>
 #include <unordered_map>
 
 namespace rmlir {
@@ -112,21 +113,29 @@ Operations Module::operations() const {
   return result;
 }
 
-std::vector<OperandUse> Module::operand_uses() const {
+void Module::visit_uses(const std::function<void(size_t)>& allocate,
+                        const std::function<void(const OperandUse&)>& emit) const {
+  size_t count = 0;
   // Index the entire module first. Block order need not be dominance order.
   std::vector<MlirOperation> ordered;
   std::unordered_map<const void*, int> rows, blocks;
   walk(mlirModuleGetOperation(module_), [&](MlirOperation op, int) {
+    const auto n = static_cast<size_t>(mlirOperationGetNumOperands(op));
+    if (n > INT_MAX || n > std::numeric_limits<size_t>::max() - count) {
+      throw Failure("native", "Operand count exceeds supported range.");
+    }
+    count += n;
     rows.emplace(op.ptr, position(ordered.size()));
     ordered.push_back(op);
   }, [&](MlirBlock block, size_t index) {
     blocks.emplace(block.ptr, position(index));
   });
 
-  std::vector<OperandUse> uses;
+  allocate(count);
   for (size_t row = 0; row < ordered.size(); ++row) {
     auto op = ordered[row];
-    for (intptr_t i = 0; i < mlirOperationGetNumOperands(op); ++i) {
+    const auto n = mlirOperationGetNumOperands(op);
+    for (intptr_t i = 0; i < n; ++i) {
       auto value = mlirOperationGetOperand(op, i);
       OperandUse use{position(row), position(i), 0, 0, 0, 0};
       if (mlirValueIsAOpResult(value)) {
@@ -138,10 +147,9 @@ std::vector<OperandUse> Module::operand_uses() const {
         use.block = blocks.at(block.ptr);
         use.argument = position(mlirBlockArgumentGetArgNumber(value));
       }
-      uses.push_back(use);
+      emit(use);
     }
   }
-  return uses;
 }
 
 } // namespace rmlir

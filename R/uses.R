@@ -1,6 +1,6 @@
 #' Trace operand uses to their definitions
 #'
-#' Inspect single static assignment (SSA) values used by operations. Each
+#' Inspect static single assignment (SSA) values used by operations. Each
 #' operand contributes one row, even when an operation uses a value twice.
 #' Unused results and unused arguments have no rows. Rows follow [mlir_ops()]
 #' order and then operand order. The snapshot contains no native handles.
@@ -26,10 +26,10 @@
 #'   return %c : i32
 #' }", mlir_context(reg))
 #' ops <- mlir_ops(m)
-#' uses <- mlir_values(m)
+#' uses <- mlir_uses(m)
 #' uses
 #' ops$name[uses$source]
 #' @export
-mlir_values <- function(x) {
-  as.data.frame(mlir_call(cpp_module_values(x)), stringsAsFactors = FALSE)
+mlir_uses <- function(x) {
+  as.data.frame(mlir_call(cpp_module_uses(x)), stringsAsFactors = FALSE)
 }

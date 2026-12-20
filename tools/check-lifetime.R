@@ -16,7 +16,7 @@ for (i in seq_len(100)) {
     %y = arith.addi %x, %x : i32
     return %y : i32
   }", registered)
-  uses <- mlir_values(fn)
+  uses <- mlir_uses(fn)
   snapshot <- mlir_ops(fn)
   rm(fn, registered)
   if (i %% 25 == 0) invisible(gc())

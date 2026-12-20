@@ -2,6 +2,7 @@
 #define RMLIR_MODULE_H
 
 #include "context.h"
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -31,7 +32,9 @@ class Module {
   void verify(MlirContext requested) const;
   std::string assembly() const;
   Operations operations() const;
-  std::vector<OperandUse> operand_uses() const;
+  // Both callbacks are synchronous. Allocate once, even for zero rows.
+  void visit_uses(const std::function<void(size_t)>& allocate,
+                  const std::function<void(const OperandUse&)>& emit) const;
 
  private:
   // Keep the context alive through destruction of the module.

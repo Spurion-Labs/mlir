@@ -121,7 +121,7 @@ ops$name[ops$depth == 2L]
 For the same addition, trace each input using row numbers from `mlir_ops(m)`.
 
 ```r
-uses <- mlir_values(m)
+uses <- mlir_uses(m)
 uses
 #   consumer operand source result block argument
 # 1        3       1      2     NA     1        1
@@ -159,6 +159,9 @@ tryCatch(mlir_parse("module {}", context = 42),
 
 ## Development
 
+See [Allocating integer columns](tools/inspection.md) for the inspection
+pattern, its ownership rules and the reproducible SSA benchmark.
+
 Install testthat and roxygen2 to run the tests and regenerate documentation.
 Run these commands after changing the native bindings or R documentation.
 
@@ -193,7 +196,7 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp s
 
 From the repository root, run `Rscript tools/check-mutations.R` with the
 development dependencies above. The base R runner builds temporary copies
-and checks six regressions.
+and checks eight regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
@@ -203,6 +206,8 @@ and checks six regressions.
   visited in the wrong order across blocks.
 - Force all operands produced by operations to refer to result one. The R
   test must detect the missing reference to result two.
+- Underestimate and overestimate the operand count by one in separate builds.
+  The table writer must reject both mismatches.
 - Retain an extra context owner. The standalone C++ test must detect the
   lifetime error even when compiled with `-DNDEBUG`.
 

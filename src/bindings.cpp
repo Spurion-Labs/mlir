@@ -2,6 +2,7 @@
 #include "diagnostics.h"
 #include <climits>
 #include "module.h"
+#include "integer_columns.h"
 #include "registry.h"
 
 namespace {
@@ -164,22 +165,18 @@ SEXP cpp_module_ops(SEXP handle) {
 }
 
 // [[Rcpp::export(rng = false)]]
-SEXP cpp_module_values(SEXP handle) {
+SEXP cpp_module_uses(SEXP handle) {
   return run_native([&](rmlir::Diagnostics&) {
-    auto uses = checked_module(handle).operand_uses();
-    const auto n = uses.size();
-    Rcpp::IntegerVector consumer(n), operand(n), source(n), result(n), block(n), argument(n);
-    for (size_t i = 0; i < n; ++i) {
-      const auto& use = uses[i];
-      consumer[i] = use.consumer;
-      operand[i] = use.operand;
-      source[i] = use.source;
-      result[i] = use.result ? use.result : NA_INTEGER;
-      block[i] = use.block ? use.block : NA_INTEGER;
-      argument[i] = use.argument ? use.argument : NA_INTEGER;
-    }
-    return Rcpp::List::create(Rcpp::_["consumer"] = consumer, Rcpp::_["operand"] = operand,
-                              Rcpp::_["source"] = source, Rcpp::_["result"] = result,
-                              Rcpp::_["block"] = block, Rcpp::_["argument"] = argument);
+    const auto& module = checked_module(handle);
+    rmlir::IntegerColumns<6> output({"consumer", "operand", "source", "result",
+                                     "block", "argument"});
+    module.visit_uses([&](size_t n) { output.allocate(n); },
+                      [&](const rmlir::OperandUse& use) {
+      output.append({use.consumer, use.operand, use.source,
+                     use.result ? use.result : NA_INTEGER,
+                     use.block ? use.block : NA_INTEGER,
+                     use.argument ? use.argument : NA_INTEGER});
+    });
+    return output.finish();
   });
 }
