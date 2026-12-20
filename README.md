@@ -3,11 +3,12 @@
 Our goal is to make modern compiler infrastructure accessible to R package developers.
 
 **mlir** lets you inspect [MLIR](https://mlir.llvm.org/) programs in R.
-Four related data frames describe the operations in a module, the values
+Five related data frames describe operations, their attributes, the values
 they define, their types and where those values are used.
 
 - `mlir_parse()` parses MLIR text and verifies the module.
 - `mlir_ops()` lists the operations in a program.
+- `mlir_attributes()` lists the names and printed values of operation attributes.
 - `mlir_values()` lists operation results and block arguments, with types as text.
 - `mlir_types()` lists distinct types, their shapes and their element types.
 - `mlir_uses()` tells you where each operation gets its inputs.
@@ -68,6 +69,26 @@ types$bit_width[match(tensor$element_type, types$type)]
 
 Join `mlir_values(m)` to `types` by `type`. Each element type has its own row,
 even when no value has that type directly.
+
+## Read a constant
+
+Which integer does this function return? Use the registry from the first
+example. The `operation` column points to a row in `mlir_ops(m)`.
+
+```r
+m <- mlir_parse("func.func @big() -> i64 {
+  %c = arith.constant -9007199254740993 : i64
+  return %c : i64
+}", mlir_context(reg))
+ops <- mlir_ops(m)
+attrs <- mlir_attributes(m)
+constant <- ops$name[attrs$operation] == "arith.constant"
+attrs$value[constant & attrs$name == "value"]
+#> [1] "-9007199254740993 : i64"
+```
+
+MLIR prints the value as text. This keeps every digit even when the
+integer is too large for R to represent exactly as a double.
 
 ## Install on Ubuntu 24.04
 
