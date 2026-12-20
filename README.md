@@ -1,19 +1,18 @@
 # mlir
 
-Our goal is to make modern compiler infrastructure accessible to R package developers.
+**mlir** helps R package developers inspect [MLIR](https://mlir.llvm.org/)
+programs. Use `mlir_parse()` to read and verify a module, then explore it
+with five R data frames.
 
-**mlir** lets you inspect [MLIR](https://mlir.llvm.org/) programs in R.
-Five related data frames describe operations, their attributes, the values
-they define, their types and where those values are used.
+| Function | One row per |
+| --- | --- |
+| `mlir_ops()` | Operation |
+| `mlir_attributes()` | Named attribute on an operation |
+| `mlir_values()` | Result or block argument |
+| `mlir_types()` | Distinct type, including element types |
+| `mlir_uses()` | Input to an operation |
 
-- `mlir_parse()` parses MLIR text and verifies the module.
-- `mlir_ops()` lists the operations in a program.
-- `mlir_attributes()` lists the names and printed values of operation attributes.
-- `mlir_values()` lists operation results and block arguments, with types as text.
-- `mlir_types()` lists distinct types, their shapes and their element types.
-- `mlir_uses()` tells you where each operation gets its inputs.
-
-## Example
+## Find an unused argument
 
 Can you spot the bug in this function? It's meant to add two integers.
 
@@ -45,15 +44,11 @@ data.frame(
 The function adds `x` to itself. Change the second `%x` on the addition
 line to `%y` and both counts become one.
 
-In this relational model, join definitions to uses by `source`, `result`,
-`block` and `argument`. Use tables from the same unchanged module.
-
 [Trace the addition and join the tables in base R →](inst/guides/inspect.md)
 
 ## Inspect a tensor
 
-With the registry above, find the dimensions and element width without
-splitting the printed type string.
+Reuse the registry above to find the shape and element width.
 
 ```r
 m <- mlir_parse("func.func @example(%x: tensor<2x3xf64>) {
@@ -72,8 +67,8 @@ even when no value has that type directly.
 
 ## Read a constant
 
-Which integer does this function return? Use the registry from the first
-example. The `operation` column points to a row in `mlir_ops(m)`.
+An attribute describes an operation. For `arith.constant`, the `value`
+attribute holds the number. Use `operation` to find its owner in `mlir_ops(m)`.
 
 ```r
 m <- mlir_parse("func.func @big() -> i64 {
@@ -87,8 +82,7 @@ attrs$value[constant & attrs$name == "value"]
 #> [1] "-9007199254740993 : i64"
 ```
 
-MLIR prints the value as text. This keeps every digit even when the
-integer is too large for R to represent exactly as a double.
+The text keeps every digit. Converting this number to an R double would round it.
 
 ## Install on Ubuntu 24.04
 

@@ -11,24 +11,21 @@ mlir_attributes(x)
 }
 \value{
 A data frame with one row per named attribute in operation order.
-Operations without attributes contribute no rows. The table remains
-usable after R collects the module.
+Operations without attributes have no rows.
 \itemize{
-\item \code{operation} is the one-based integer row number in \code{\link[=mlir_ops]{mlir_ops()}}.
-\item \code{name} is the attribute name as text.
-\item \code{value} is the text printed by MLIR. It keeps type annotations,
-quotes around strings and all digits of large integers. MLIR may
-change the spelling used in the input. A dictionary stays in one row.
+\item \code{operation} is the row number in \code{\link[=mlir_ops]{mlir_ops()}} for the same module.
+\item \code{name} is the attribute name.
+\item \code{value} is MLIR's printed text. It preserves large integers exactly.
+A dictionary stays in one row. Spelling may differ from the input.
 }
 }
 \description{
-An attribute describes an operation. For example, the \code{value} attribute
-of \code{arith.constant} holds the constant. Use \code{operation} to look up its
-owner in \code{\link[=mlir_ops]{mlir_ops()}} for the same unchanged module.
+An attribute describes an operation. For example, \code{arith.constant}
+stores its constant in the \code{value} attribute.
 }
 \details{
-Attribute names must be valid UTF-8 without zero bytes.
-Other names raise an \code{mlir_error_native} error.
+The table remains usable after R collects the module.
+Names with invalid UTF-8 or zero bytes raise \code{mlir_error_native}.
 }
 \examples{
 reg <- mlir_registry()
@@ -39,5 +36,9 @@ m <- mlir_parse("func.func @big() -> i64 {
 }", mlir_context(reg))
 attrs <- mlir_attributes(m)
 ops <- mlir_ops(m)
-attrs$value[ops$name[attrs$operation] == "arith.constant" & attrs$name == "value"]
+constant <- ops$name[attrs$operation] == "arith.constant"
+attrs$value[constant & attrs$name == "value"]
+}
+\seealso{
+\code{\link[=mlir_uses]{mlir_uses()}} to trace the inputs of an operation.
 }

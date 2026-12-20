@@ -1,20 +1,18 @@
 #' Inspect operation attributes
 #'
-#' An attribute describes an operation. For example, the `value` attribute
-#' of `arith.constant` holds the constant. Use `operation` to look up its
-#' owner in [mlir_ops()] for the same unchanged module.
+#' An attribute describes an operation. For example, `arith.constant`
+#' stores its constant in the `value` attribute.
 #'
 #' @param x A live module from [mlir_module()] or [mlir_parse()].
 #' @return A data frame with one row per named attribute in operation order.
-#'   Operations without attributes contribute no rows. The table remains
-#'   usable after R collects the module.
-#'   * `operation` is the one-based integer row number in [mlir_ops()].
-#'   * `name` is the attribute name as text.
-#'   * `value` is the text printed by MLIR. It keeps type annotations,
-#'     quotes around strings and all digits of large integers. MLIR may
-#'     change the spelling used in the input. A dictionary stays in one row.
-#' @details Attribute names must be valid UTF-8 without zero bytes.
-#'   Other names raise an `mlir_error_native` error.
+#'   Operations without attributes have no rows.
+#'   * `operation` is the row number in [mlir_ops()] for the same module.
+#'   * `name` is the attribute name.
+#'   * `value` is MLIR's printed text. It preserves large integers exactly.
+#'     A dictionary stays in one row. Spelling may differ from the input.
+#' @details The table remains usable after R collects the module.
+#'   Names with invalid UTF-8 or zero bytes raise `mlir_error_native`.
+#' @seealso [mlir_uses()] to trace the inputs of an operation.
 #' @examples
 #' reg <- mlir_registry()
 #' mlir_register(reg, c("func", "arith"))
@@ -24,7 +22,8 @@
 #' }", mlir_context(reg))
 #' attrs <- mlir_attributes(m)
 #' ops <- mlir_ops(m)
-#' attrs$value[ops$name[attrs$operation] == "arith.constant" & attrs$name == "value"]
+#' constant <- ops$name[attrs$operation] == "arith.constant"
+#' attrs$value[constant & attrs$name == "value"]
 #' @export
 mlir_attributes <- function(x) {
   rows <- mlir_call(cpp_module_attributes(x))

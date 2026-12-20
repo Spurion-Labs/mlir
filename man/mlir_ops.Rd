@@ -32,5 +32,5 @@ ops
 ops$name[ops$depth == 2L]
 }
 \seealso{
-\code{\link[=mlir_uses]{mlir_uses()}} to trace the inputs of each operation.
+\code{\link[=mlir_attributes]{mlir_attributes()}} for named attributes and \code{\link[=mlir_uses]{mlir_uses()}} for inputs.
 }

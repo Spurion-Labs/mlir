@@ -132,14 +132,15 @@ alone wouldn't tell you that.
 ## Join definitions to uses
 
 In static single assignment (SSA) form, each value has one definition
-and zero or more uses. The relational model links three tables from the
-same unchanged module.
+and zero or more uses. Join tables from the same unchanged module.
 
 | Function | One row per | Key |
 | --- | --- | --- |
 | `mlir_ops()` | Operation | Original row number |
 | `mlir_values()` | Operation result or block argument | `source`, `result`, `block`, `argument` |
 | `mlir_uses()` | Input to an operation | `consumer` and `operand` |
+| `mlir_attributes()` | Named attribute | `operation` and `name` |
+| `mlir_types()` | Distinct type | `type` |
 
 `consumer` identifies the operation that reads a value. For an operation
 result, `source` identifies the producer. For a block argument, it identifies
@@ -193,6 +194,27 @@ joined[is.na(joined$consumer), c("source", "argument", "type")]
 If you plan to sort or filter `ops`, save the original row numbers first
 with `ops$op_id <- seq_len(nrow(ops))`. You can then match `source` and
 `consumer` against `ops$op_id`.
+
+### Look up attributes and types
+
+An operand supplies an input. An attribute describes the operation itself.
+For example, the function name is an attribute. Use the original operation
+table to find its owner.
+
+```r
+attrs <- mlir_attributes(m2)
+fun <- ops$name[attrs$operation] == "func.func"
+cat(attrs$value[fun & attrs$name == "sym_name"], "\n")
+# "add"
+```
+
+All three definitions share one type. Look up its width for each definition.
+
+```r
+types <- mlir_types(m2)
+types$bit_width[match(values$type, types$type)]
+# [1] 32 32 32
+```
 
 ## Create and inspect a module
 
