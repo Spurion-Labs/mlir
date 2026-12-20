@@ -37,3 +37,7 @@ cpp_module_uses <- function(handle) {
     .Call(`_mlir_cpp_module_uses`, handle)
 }
 
+cpp_module_values <- function(handle) {
+    .Call(`_mlir_cpp_module_values`, handle)
+}
+

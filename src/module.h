@@ -17,7 +17,11 @@ struct Operations {
 
 // One-based indices. Zero denotes a field that does not apply.
 struct OperandUse {
-  int consumer, operand, source, result, block, argument;
+  int consumer, operand, source, result, block, argument, value_id;
+};
+
+struct Definition {
+  int value_id, source, result, block, argument, type_index;
 };
 
 class Module {
@@ -32,6 +36,10 @@ class Module {
   void verify(MlirContext requested) const;
   std::string assembly() const;
   Operations operations() const;
+  // Type indices refer to the returned dictionary of printed types.
+  std::vector<std::string> visit_values(
+      const std::function<void(size_t)>& allocate,
+      const std::function<void(const Definition&)>& emit) const;
   // Both callbacks are synchronous. Allocate once, even for zero rows.
   void visit_uses(const std::function<void(size_t)>& allocate,
                   const std::function<void(const OperandUse&)>& emit) const;

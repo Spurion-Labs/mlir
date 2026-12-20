@@ -89,10 +89,10 @@ Each row of `mlir_uses()` describes one input (operand). Look up both
 ```r
 uses <- mlir_uses(m)
 uses
-#   consumer operand source result block argument
-# 1        3       1      2     NA     1        1
-# 2        3       2      2     NA     1        2
-# 3        4       1      3      1    NA       NA
+#   consumer operand source result block argument value_id
+# 1        3       1      2     NA     1        1        1
+# 2        3       2      2     NA     1        2        2
+# 3        4       1      3      1    NA       NA        3
 ```
 
 Read the last row first. The return (operation 4) takes its first input
@@ -128,6 +128,68 @@ tabulate(mlir_uses(m2)$argument, nbins = 2)
 The function still declares two arguments. The first now supplies both
 inputs to the addition, and the second goes unused. The operation names
 alone wouldn't tell you that.
+
+## Join definitions to uses
+
+In static single assignment (SSA) form, each value has one definition and
+can have any number of uses. Following Hadley Wickham’s
+[*Tidy Data*](https://doi.org/10.18637/jss.v059.i10), we give each kind
+of observation its own table.
+
+| Function | One row per | Key |
+| --- | --- | --- |
+| `mlir_ops()` | Operation | Original row number |
+| `mlir_values()` | Operation result or block argument | `value_id` |
+| `mlir_uses()` | Input to an operation | `consumer` and `operand` |
+
+Use the modified function `m2` above, where the addition reads `%x` twice.
+The two arguments and the sum are three distinct definitions, even though
+all three have the same type.
+
+```r
+ops <- mlir_ops(m2)
+values <- mlir_values(m2)
+uses <- mlir_uses(m2)
+values
+#   value_id source result block argument type
+# 1        1      2     NA     1        1  i32
+# 2        2      2     NA     1        2  i32
+# 3        3      3      1    NA       NA  i32
+```
+
+If you only need the type of each input, index the original values table
+directly. This preserves operand order and avoids building a joined table.
+
+```r
+values$type[uses$value_id]
+# [1] "i32" "i32" "i32"
+```
+
+Which values go unused? Start with the definitions and use base R's
+`merge()` with `all.x = TRUE` for a left join. Keep just the key and the
+two input columns from `uses` to avoid duplicating the source columns.
+
+```r
+inputs <- uses[c("value_id", "consumer", "operand")]
+joined <- merge(values, inputs, by = "value_id", all.x = TRUE)
+joined$operation <- ops$name[joined$consumer]
+joined <- joined[order(joined$value_id, joined$operand), ]
+joined[c("value_id", "type", "operation", "operand")]
+#   value_id type   operation operand
+# 1        1  i32  arith.addi       1
+# 2        1  i32  arith.addi       2
+# 3        2  i32        <NA>      NA
+# 4        3  i32 func.return       1
+```
+
+Value 1 supplies both inputs. Value 2 has no consumer, so the join keeps
+it with missing input fields. Value 3 supplies the return. A default inner
+join would drop value 2.
+
+IDs are local to one unchanged module. Use the original operation table
+for row lookups, or save `ops$op_id <- seq_len(nrow(ops))` before sorting.
+The `source` row identifies the operation that produced a result or owns
+the block declaring an argument. Printed SSA names can change.
 
 ## Create and inspect a module
 

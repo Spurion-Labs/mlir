@@ -8,6 +8,7 @@ programs as a collection of operations and the values they exchange.
 
 - `mlir_parse()` reads MLIR text and checks that it's well formed.
 - `mlir_ops()` lists the operations in a program.
+- `mlir_values()` lists every value and its type, including unused values.
 - `mlir_uses()` tells you where each operation gets its inputs.
 
 ## Example
@@ -42,7 +43,14 @@ data.frame(
 The function adds `x` to itself. Change the second `%x` on the addition
 line to `%y` and both counts become one.
 
-[Follow the addition step by step →](inst/guides/inspect.md)
+### How the tables fit together
+
+Following Hadley Wickham’s [Tidy Data](https://doi.org/10.18637/jss.v059.i10),
+each table has one kind of row — an operation, a value definition or an input use.
+Within one module, join definitions to uses by `value_id` and look up `source`
+and `consumer` in the operation table.
+
+[Trace the addition and join the tables in base R →](inst/guides/inspect.md#join-definitions-to-uses)
 
 ## Install on Ubuntu 24.04
 

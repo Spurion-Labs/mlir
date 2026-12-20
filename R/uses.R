@@ -16,6 +16,7 @@
 #'   * `block` counts blocks across the source operation's regions in order,
 #'     restarting at one for each source operation.
 #'   * `argument` is the position in that block's argument list.
+#'   * `value_id` identifies the definition in [mlir_values()] for this same module.
 #' @seealso [mlir_ops()] to look up operation names by row number.
 #' @examples
 #' reg <- mlir_registry()

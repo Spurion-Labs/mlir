@@ -21,6 +21,7 @@ the block that declares the argument.
 \item \code{block} counts blocks across the source operation's regions in order,
 restarting at one for each source operation.
 \item \code{argument} is the position in that block's argument list.
+\item \code{value_id} identifies the definition in \code{\link[=mlir_values]{mlir_values()}} for this same module.
 }
 }
 \description{

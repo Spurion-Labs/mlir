@@ -16,12 +16,15 @@ for (i in seq_len(100)) {
     %y = arith.addi %x, %x : i32
     return %y : i32
   }", registered)
+  values <- mlir_values(fn)
   uses <- mlir_uses(fn)
   snapshot <- mlir_ops(fn)
   rm(fn, registered)
   if (i %% 25 == 0) invisible(gc())
   stopifnot(identical(snapshot$name, c("builtin.module", "func.func",
                                         "arith.addi", "func.return")),
+            identical(values$type, c("i32", "i32")),
+            identical(uses$value_id, c(1L, 1L, 2L)),
             identical(uses$source, c(2L, 2L, 3L)))
   peer <- mlir_module(ctx)
   duplicate <- mlir_try(mlir_parse("module @outer { module @a {} module @a {} }", ctx))

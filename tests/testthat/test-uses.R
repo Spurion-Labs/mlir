@@ -6,7 +6,8 @@ use_module <- function(source) {
 
 test_that("a module without operands has a stable empty schema", {
   empty <- data.frame(consumer = integer(), operand = integer(), source = integer(),
-                      result = integer(), block = integer(), argument = integer())
+                      result = integer(), block = integer(), argument = integer(),
+                      value_id = integer())
   expect_identical(mlir_uses(mlir_module()), empty)
 })
 
@@ -46,7 +47,7 @@ test_that("repeated uses of the same argument survive module collection", {
   expect_identical(uses, data.frame(
     consumer = c(4L, 4L, 5L), operand = c(1L, 2L, 1L), source = c(3L, 3L, 4L),
     result = c(NA_integer_, NA_integer_, 1L), block = c(1L, 1L, NA_integer_),
-    argument = c(1L, 1L, NA_integer_)
+    argument = c(1L, 1L, NA_integer_), value_id = c(1L, 1L, 2L)
   ))
 })
 
@@ -72,6 +73,8 @@ test_that("block numbers distinguish arguments and restart for each function", {
   }")
   uses <- mlir_uses(m)
   expect_identical(uses$source, c(2L, 2L, 5L))
+  expect_identical(uses$value_id, 1:3)
+  expect_identical(mlir_values(m)$block, c(1L, 2L, 1L))
   expect_identical(uses$block, c(1L, 2L, 1L))
   expect_identical(uses$argument, c(1L, 1L, 1L))
 })
@@ -95,6 +98,6 @@ test_that("unused definitions leave gaps and repeated inputs keep their position
   expect_identical(mlir_uses(m), data.frame(
     consumer = c(4L, 4L, 5L), operand = c(1L, 2L, 1L), source = c(2L, 2L, 4L),
     result = c(NA_integer_, NA_integer_, 1L), block = c(1L, 1L, NA_integer_),
-    argument = c(2L, 2L, NA_integer_)
+    argument = c(2L, 2L, NA_integer_), value_id = c(2L, 2L, 4L)
   ))
 })
