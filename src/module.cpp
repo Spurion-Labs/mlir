@@ -203,6 +203,27 @@ Operations Module::operations() const {
   return result;
 }
 
+std::vector<Attribute> Module::attributes() const {
+  std::vector<Attribute> rows;
+  int operation = 0;
+  walk(mlirModuleGetOperation(module_), [&](MlirOperation op, int) {
+    operation = position(operation);
+    // MLIR 18 has no separate C API to enumerate inherent attributes.
+    // The combined list also includes user-supplied discardable attributes.
+    const auto count = mlirOperationGetNumAttributes(op);
+    for (intptr_t i = 0; i < count; ++i) {
+      auto attr = mlirOperationGetAttribute(op, i);
+      auto name = mlirIdentifierStr(attr.name);
+      Printer printer;
+      mlirAttributePrint(attr.attribute, append_text, &printer);
+      if (printer.failed) throw Failure("print", "Could not buffer MLIR attribute.");
+      rows.push_back({operation, std::string(name.data, name.length),
+                      std::move(printer.text)});
+    }
+  }, [](MlirBlock, size_t) {});
+  return rows;
+}
+
 std::vector<std::string> Module::visit_values(
     const std::function<void(size_t)>& allocate,
     const std::function<void(const Definition&)>& emit) const {
