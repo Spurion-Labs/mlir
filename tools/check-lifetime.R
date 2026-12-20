@@ -18,6 +18,7 @@ for (i in seq_len(100)) {
   }", registered)
   types <- mlir_types(mlir_parse(
     "func.func @shape(%x: tensor<?xvector<4xf64>>) { return }", registered))
+  attrs <- mlir_attributes(fn)
   values <- mlir_values(fn)
   uses <- mlir_uses(fn)
   snapshot <- mlir_ops(fn)
@@ -27,6 +28,7 @@ for (i in seq_len(100)) {
                                         "arith.addi", "func.return")),
             identical(types$shape, list(NA_real_, 4, NULL)),
             identical(types$element_type, c("vector<4xf64>", "f64", NA)),
+            identical(attrs$value[attrs$name == "sym_name"], '"double"'),
             identical(values$type, c("i32", "i32")),
             identical(uses$source, c(2L, 2L, 3L)))
   peer <- mlir_module(ctx)

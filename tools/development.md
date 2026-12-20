@@ -43,8 +43,8 @@ After installing this checkout on Linux with glibc and `prlimit`, run
 opt-in test launches two R workers with a 2 GiB address-space cap each.
 It needs about 500 MiB of resident memory on the tested Ubuntu setup.
 
-The first worker checks a nested type snapshot with garbage collection at
-every allocation. Both workers then inspect 24,000 distinct tensor shapes
+The first worker checks nested types and attributes with garbage collection
+at every allocation. Both workers then inspect 24,000 distinct tensor shapes
 with a shared element type, followed by one million additions in a separate
 module. The 64 dimensions per tensor make the shape vectors alone exceed
 the first worker's remaining 10 MiB under a 64 MiB R vector heap limit.
