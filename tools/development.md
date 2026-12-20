@@ -3,11 +3,10 @@
 The build targets Linux with LLVM 18. Set `MLIR_PREFIX` if LLVM is installed
 outside `/usr/lib/llvm-18`. Run the commands below from the repository root.
 
-See [Allocating integer columns](inspection.md) for the inspection
-pattern, its ownership rules and the reproducible SSA benchmark.
+## Build and check
 
-Install testthat and roxygen2 to run the tests and regenerate documentation.
-Run these commands after changing the native bindings or R documentation.
+After editing Rcpp bindings or roxygen2 comments, regenerate the exports
+and help pages before building.
 
 ```sh
 sudo apt install r-cran-testthat r-cran-roxygen2
@@ -16,17 +15,35 @@ R CMD build .
 R CMD check --no-manual mlir_0.0.0.9000.tar.gz
 ```
 
-For a focused native lifetime check, install the current checkout and run
-the following with Valgrind available. Confirm that the installed package
-comes from this branch before interpreting results.
+Run the lifetime checks against the package that just passed. Valgrind
+is optional.
 
 ```sh
+export R_LIBS="$PWD/mlir.Rcheck"
+Rscript --vanilla tools/check-lifetime.R
 R -d "valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitcode=42" --vanilla --slave -f tools/check-lifetime.R
 ```
 
-To check native ownership independently of R and Rcpp, run this from the
-repository root. The test verifies that modules retain their shared context
-until the last module is destroyed and reject a mismatched context.
+## Inspect operation attributes
+
+- `Module::attributes()` in `src/module.cpp` visits operations in
+  `mlir_ops()` order. Count every operation, even those without attributes.
+- MLIR owns the attributes. Copy their names and printed values while
+  the module is live. Keep large integers as text to avoid rounding.
+- `cpp_module_attributes()` in `src/bindings.cpp` protects the R columns
+  during allocation. `R/attributes.R` checks the names and returns a data frame.
+
+MLIR 18 can list discardable attributes, but looking up an inherent
+attribute such as a constant's value requires its name. We use the deprecated
+`mlirOperationGetNumAttributes` and `mlirOperationGetAttribute` to list both
+kinds. Track replacements in [LLVM issue #254658](https://github.com/llvm/llvm-project/issues/254658).
+
+For integer tables, see [column allocation and benchmarks](inspection.md).
+
+## Check native ownership
+
+This standalone test checks context lifetimes, mismatched contexts and
+attribute text after the module and context are gone.
 
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
@@ -38,26 +55,22 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp s
 
 ## Memory pressure
 
-After installing this checkout on Linux with glibc and `prlimit`, run
-`Rscript --vanilla tools/check-memory.R` as a standalone command. This
-opt-in test launches two R workers with a 2 GiB address-space cap each.
-It needs about 500 MiB of resident memory on the tested Ubuntu setup.
+On Linux with glibc and `prlimit`, run the following in a fresh process.
 
-The first worker checks a nested type snapshot with garbage collection at
-every allocation. Both workers then inspect 24,000 distinct tensor shapes
-with a shared element type, followed by one million additions in a separate
-module. The 64 dimensions per tensor make the shape vectors alone exceed
-the first worker's remaining 10 MiB under a 64 MiB R vector heap limit.
-The second worker restricts additional address space to 1 MiB after parsing.
+```sh
+R_LIBS="$PWD/mlir.Rcheck" Rscript --vanilla tools/check-memory.R
+```
 
-Each inspection must fail three times with the expected allocation error.
-After releasing the pressure, each must succeed on the same module. The
-test checks the returned tables after dropping the module and forcing
-collection, including the last dimension of every tensor.
+The test forces garbage collection at every allocation while copying
+types and attributes. It then tests recovery for `mlir_types()`,
+`mlir_values()` and `mlir_uses()` with 24,000 tensor shapes and one million
+additions. Each inspection must fail three times and then succeed on the
+same module after the limit is lifted.
 
-These limits target R 4.3.3 on Ubuntu 24.04. Allocator behavior and error
-messages can vary across platforms. The test covers recoverable allocation
-failures. An operating system can also terminate a process under pressure.
+Two workers run in sequence, each capped at 2 GiB of address space.
+One leaves about 10 MiB on the R vector heap. The other allows 1 MiB
+of extra address space after parsing. Expect about 500 MiB of resident
+memory on Ubuntu 24.04 with R 4.3.3. Limits and errors vary by platform.
 
 ## Mutation testing
 

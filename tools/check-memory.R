@@ -24,12 +24,14 @@ check_gc <- function() {
   m <- mlir_parse("func.func @shape(%a: tensor<?xvector<4xf64>>,
     %b: tensor<2x3xf64>) { return }", mlir_context(reg))
   expected <- mlir_types(m)
+  attrs <- mlir_attributes(m)
   on.exit(gctorture(FALSE))
   gctorture(TRUE)
   actual <- mlir_types(m)
+  copied <- mlir_attributes(m)
   gctorture(FALSE)
-  stopifnot(identical(actual, expected))
-  message("Type snapshot survived collection at every allocation")
+  stopifnot(identical(actual, expected), identical(copied, attrs))
+  message("Type and attribute snapshots survived collection at every allocation")
 }
 if (mode == "vector") check_gc()
 

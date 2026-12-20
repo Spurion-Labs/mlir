@@ -238,3 +238,38 @@ SEXP cpp_module_types(SEXP handle) {
     return columns;
   });
 }
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_attributes(SEXP handle) {
+  return run_native([&](rmlir::Diagnostics&) {
+    const auto& module = checked_module(handle);
+    Rcpp::List columns(3);
+    columns.attr("names") = Rcpp::CharacterVector::create("operation", "name", "value");
+    const auto rows = module.attributes();
+    if (rows.size() > R_XLEN_T_MAX) throw rmlir::Failure("native", "Too many attributes.");
+    for (const auto& row : rows) {
+      if (row.name.find('\0') != std::string::npos)
+        throw rmlir::Failure("native", "R cannot represent an attribute name containing a zero byte.");
+      if (row.name.size() > INT_MAX || row.value.size() > INT_MAX)
+        throw rmlir::Failure("native", "Attribute text exceeds the R string length limit.");
+    }
+    const R_xlen_t n = rows.size();
+    // Keep each column reachable and release the snapshot on R allocation errors.
+    Rcpp::unwindProtect([&]() -> SEXP {
+      SEXP operation = PROTECT(Rf_allocVector(INTSXP, n));
+      SEXP name = PROTECT(Rf_allocVector(STRSXP, n));
+      SEXP value = PROTECT(Rf_allocVector(STRSXP, n));
+      SET_VECTOR_ELT(columns, 0, operation);
+      SET_VECTOR_ELT(columns, 1, name);
+      SET_VECTOR_ELT(columns, 2, value);
+      for (R_xlen_t i = 0; i < n; ++i) {
+        INTEGER(operation)[i] = rows[i].operation;
+        SET_STRING_ELT(name, i, Rf_mkCharCE(rows[i].name.c_str(), CE_UTF8));
+        SET_STRING_ELT(value, i, Rf_mkCharCE(rows[i].value.c_str(), CE_UTF8));
+      }
+      UNPROTECT(3);
+      return R_NilValue;
+    });
+    return columns;
+  });
+}

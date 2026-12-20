@@ -37,7 +37,26 @@ void check_registry() {
           "Loading leaked into another context");
 }
 
+void check_attributes() {
+  using namespace rmlir;
+  std::vector<Attribute> rows;
+  {
+    auto owner = std::make_shared<Context>();
+    Registry registry;
+    registry.insert({"func", "arith"});
+    registry.append_to(owner->get());
+    Module m(owner, "func.func @big() -> i64 { "
+             "%c = arith.constant -9007199254740993 : i64 return %c : i64 }");
+    m.verify(owner->get());
+    rows = m.attributes();
+  }
+  require(rows.size() == 3 && rows.back().operation == 3 &&
+          rows.back().name == "value" && rows.back().value == "-9007199254740993 : i64",
+          "Constant attribute lost after context destruction");
+}
+
 int main() try {
+  check_attributes();
   check_registry();
   using namespace rmlir;
   auto owner = std::make_shared<Context>();

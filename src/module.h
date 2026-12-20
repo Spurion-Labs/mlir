@@ -25,6 +25,11 @@ struct Definition {
   int source, result, block, argument, type_index;
 };
 
+struct Attribute {
+  int operation;
+  std::string name, value;
+};
+
 struct TypeInfo {
   std::string type;
   const char* kind = "other";
@@ -46,6 +51,7 @@ class Module {
   void verify(MlirContext requested) const;
   std::string assembly() const;
   Operations operations() const;
+  std::vector<Attribute> attributes() const;
   std::vector<TypeInfo> types() const;
   // Type indices refer to the returned dictionary of printed types.
   std::vector<std::string> visit_values(
