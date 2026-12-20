@@ -1,5 +1,7 @@
 # mlir
 
+Our goal is to make modern compiler infrastructure accessible to R package developers.
+
 **mlir** lets you explore a program as R data frames. It reads
 [MLIR](https://mlir.llvm.org/), a format compilers use to represent
 programs as a collection of operations and the values they exchange.
