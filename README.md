@@ -1,34 +1,54 @@
 # mlir
 
-**Explore compiler internals with R data frames.** Read and verify MLIR
-(Multi-Level Intermediate Representation) text, list the operations in a
-program and trace their inputs. This experimental package doesn't compile R code.
+**mlir** lets you explore a program as R data frames. It reads
+[MLIR](https://mlir.llvm.org/), a format compilers use to represent
+programs as a collection of operations and the values they exchange.
+
+- `mlir_parse()` reads MLIR text and checks that it's well formed.
+- `mlir_ops()` lists the operations in a program.
+- `mlir_uses()` tells you where each operation gets its inputs.
+
+## Example
+
+Can you spot the bug in this function? It's meant to add two integers.
+
+```r
+library(mlir)
+
+reg <- mlir_registry()
+mlir_register(reg, c("func", "arith"))
+
+m <- mlir_parse("func.func @add(%x: i32, %y: i32) -> i32 {
+  %sum = arith.addi %x, %x : i32
+  return %sum : i32
+}", context = mlir_context(reg))
+```
+
+Count how often the function uses each argument, without running it.
+
+```r
+uses <- mlir_uses(m)
+data.frame(
+  argument = c("x", "y"),
+  uses = tabulate(uses$argument, nbins = 2)
+)
+#>   argument uses
+#> 1        x    2
+#> 2        y    0
+```
+
+The function adds `x` to itself. Change the second `%x` on the addition
+line to `%y` and both counts become one.
+
+[Follow the addition step by step →](inst/guides/inspect.md)
 
 ## Install on Ubuntu 24.04
 
-From the repository root with a writable R library, run
+This experimental package targets LLVM 18. From the repository root, run
 
 ```sh
 sudo apt install r-base-dev r-cran-rcpp llvm-18-dev libmlir-18-dev
 R CMD INSTALL .
 ```
 
-## Which argument does this function return?
-
-```r
-library(mlir)
-reg <- mlir_registry()
-mlir_register(reg, "func")
-m <- mlir_parse("func.func @pick(%x: i32, %y: i32) -> i32 {
-  return %y : i32
-}", mlir_context(reg))
-
-mlir_uses(m)$argument
-# [1] 2
-```
-
-The return reads the second argument. Change `%y` to `%x` on the return
-line and the result becomes `1`.
-
-[Trace an addition in R](inst/guides/inspect.md) ·
 [Development and testing](tools/development.md)
