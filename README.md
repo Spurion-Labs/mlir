@@ -43,9 +43,8 @@ data.frame(
 The function adds `x` to itself. Change the second `%x` on the addition
 line to `%y` and both counts become one.
 
-For the same unchanged module, join `mlir_values()` and `mlir_uses()` by
-`value_id`. The `source` and `consumer` columns refer to the original row
-numbers in `mlir_ops()`.
+Within one unchanged module, join definitions to uses by `source`, `result`,
+`block` and `argument`. Both `source` and `consumer` refer to rows in `mlir_ops()`.
 
 [Trace the addition and join the tables in base R →](inst/guides/inspect.md#join-definitions-to-uses)
 

@@ -21,13 +21,11 @@ the block that declares the argument.
 \item \code{block} counts blocks across the source operation's regions in order,
 restarting at one for each source operation.
 \item \code{argument} is the position in that block's argument list.
-\item \code{value_id} identifies the definition in \code{\link[=mlir_values]{mlir_values()}} for the same
-unchanged module.
 }
 }
 \description{
 Each row describes one operand. Together, \code{consumer} and \code{operand} identify
-a use. If an operation reads a value twice, both rows share its \code{value_id}.
+a use. If an operation reads a value twice, both rows refer to the same definition.
 Unused results and unused arguments have no rows. Rows follow \code{\link[=mlir_ops]{mlir_ops()}}
 order and then operand order. The snapshot contains no native handles.
 }
@@ -48,5 +46,6 @@ returned <- uses[ops$name[uses$consumer] == "func.return", ]
 ops$name[returned$source]
 }
 \seealso{
-\code{\link[=mlir_ops]{mlir_ops()}} to look up operation names by row number.
+\code{\link[=mlir_values]{mlir_values()}} for definitions and their types. Join snapshots of
+the same unchanged module by \code{source}, \code{result}, \code{block} and \code{argument}.
 }

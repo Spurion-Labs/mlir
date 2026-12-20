@@ -168,14 +168,14 @@ SEXP cpp_module_ops(SEXP handle) {
 SEXP cpp_module_uses(SEXP handle) {
   return run_native([&](rmlir::Diagnostics&) {
     const auto& module = checked_module(handle);
-    rmlir::IntegerColumns<7> output({"consumer", "operand", "source", "result",
-                                     "block", "argument", "value_id"});
+    rmlir::IntegerColumns<6> output({"consumer", "operand", "source", "result",
+                                     "block", "argument"});
     module.visit_uses([&](size_t n) { output.allocate(n); },
                       [&](const rmlir::OperandUse& use) {
       output.append({use.consumer, use.operand, use.source,
                      use.result ? use.result : NA_INTEGER,
                      use.block ? use.block : NA_INTEGER,
-                     use.argument ? use.argument : NA_INTEGER, use.value_id});
+                     use.argument ? use.argument : NA_INTEGER});
     });
     return output.finish();
   });
@@ -185,11 +185,10 @@ SEXP cpp_module_uses(SEXP handle) {
 SEXP cpp_module_values(SEXP handle) {
   return run_native([&](rmlir::Diagnostics&) {
     const auto& module = checked_module(handle);
-    rmlir::IntegerColumns<6> output({"value_id", "source", "result", "block",
-                                     "argument", "type"});
+    rmlir::IntegerColumns<5> output({"source", "result", "block", "argument", "type"});
     auto types = module.visit_values([&](size_t n) { output.allocate(n); },
                                      [&](const rmlir::Definition& def) {
-      output.append({def.value_id, def.source, def.result ? def.result : NA_INTEGER,
+      output.append({def.source, def.result ? def.result : NA_INTEGER,
                      def.block ? def.block : NA_INTEGER,
                      def.argument ? def.argument : NA_INTEGER, def.type_index});
     });

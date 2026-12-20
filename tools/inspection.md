@@ -49,16 +49,14 @@ and when temporary storage is released.
 ## Reproduce the comparison
 
 From the repository root on Linux with writable `/proc/self/clear_refs`,
-install the two benchmark commits separately. The later addition of
-`value_id` changes the output schema, so pin both revisions for equality.
+install the original PR commit and the current checkout separately.
 
 ```sh
 work=$(mktemp -d)
-mkdir "$work/base" "$work/direct" "$work/old" "$work/new"
+mkdir "$work/base" "$work/old" "$work/new"
 git archive ee7048ea1d69e8609fb470681b51edf061ff27db | tar -x -C "$work/base"
-git archive 9ef1f405598a0d9fe7edde16ccb9108c1c15c5e0 | tar -x -C "$work/direct"
 R CMD INSTALL -l "$work/old" "$work/base"
-R CMD INSTALL -l "$work/new" "$work/direct"
+R CMD INSTALL --preclean -l "$work/new" .
 Rscript --vanilla tools/benchmark-uses.R "$work/old" "$work/new"
 ```
 

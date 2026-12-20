@@ -8,8 +8,6 @@
 #' @param x A live module from [mlir_module()] or [mlir_parse()].
 #' @return A data frame with one-based integer indices and a character column
 #'   containing the MLIR type of each definition.
-#'   * `value_id` is the row number in this snapshot before filtering or
-#'     sorting. Join on this column only within the same unchanged module.
 #'   * `source` is the [mlir_ops()] row that produces the result or owns the block.
 #'   * `result` is the result position, or `NA` for a block argument.
 #'   * `block` and `argument` give the block number and the position within
@@ -24,8 +22,8 @@
 #'   return %y : i64
 #' }", mlir_context(reg))
 #' values <- mlir_values(m)
-#' inputs <- mlir_uses(m)[c("value_id", "consumer", "operand")]
-#' merge(values, inputs, by = "value_id", all.x = TRUE)
+#' key <- c("source", "result", "block", "argument")
+#' merge(values, mlir_uses(m), by = key, all.x = TRUE)
 #' @export
 mlir_values <- function(x) {
   snapshot <- mlir_call(cpp_module_values(x))

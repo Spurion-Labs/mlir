@@ -102,32 +102,6 @@ int position(size_t index) {
   if (index >= INT_MAX) throw Failure("native", "SSA index exceeds R integer range.");
   return static_cast<int>(index + 1);
 }
-
-// Assign consecutive IDs to each group of results or block arguments.
-// Visiting empty groups preserves operation and block numbering.
-struct Group {
-  int source, block, offset, size;
-};
-
-template <typename Results, typename Arguments>
-int walk_groups(MlirOperation root, Results results, Arguments arguments) {
-  int total = 0, source = 0;
-  auto group = [&](int block, intptr_t size) {
-    if (size < 0 || size > INT_MAX - total) {
-      throw Failure("native", "SSA value count exceeds R integer range.");
-    }
-    Group range{source, block, total, static_cast<int>(size)};
-    total += range.size;
-    return range;
-  };
-  walk(root, [&](MlirOperation op, int) {
-    source = position(source);
-    results(op, group(0, mlirOperationGetNumResults(op)));
-  }, [&](MlirBlock block, size_t index) {
-    arguments(block, group(position(index), mlirBlockGetNumArguments(block)));
-  });
-  return total;
-}
 } // namespace
 
 Operations Module::operations() const {
@@ -144,13 +118,23 @@ std::vector<std::string> Module::visit_values(
     const std::function<void(size_t)>& allocate,
     const std::function<void(const Definition&)>& emit) const {
   auto root = mlirModuleGetOperation(module_);
-  auto skip = [](auto, Group) {};
-  allocate(walk_groups(root, skip, skip));
+  size_t definitions = 0;
+  auto count = [&](intptr_t n) {
+    if (n < 0 || n > INT_MAX || static_cast<size_t>(n) >
+        std::numeric_limits<size_t>::max() - definitions) {
+      throw Failure("native", "SSA definition count exceeds supported range.");
+    }
+    definitions += static_cast<size_t>(n);
+  };
+  walk(root, [&](MlirOperation op, int) { count(mlirOperationGetNumResults(op)); },
+             [&](MlirBlock block, size_t) { count(mlirBlockGetNumArguments(block)); });
+  allocate(definitions);
 
   // Types are shared within the context. Print each distinct type once.
   std::unordered_map<const void*, int> indices;
   std::vector<std::string> types;
-  auto define = [&](MlirValue value, Group group, int slot) {
+  int source = 0;
+  auto define = [&](MlirValue value, int result, int block, int argument) {
     auto type = mlirValueGetType(value);
     auto [it, inserted] = indices.try_emplace(type.ptr, position(types.size()));
     if (inserted) {
@@ -159,16 +143,19 @@ std::vector<std::string> Module::visit_values(
       if (printer.failed) throw Failure("print", "Could not buffer MLIR type.");
       types.push_back(std::move(printer.text));
     }
-    emit({group.offset + slot, group.source, group.block ? 0 : slot,
-          group.block, group.block ? slot : 0, it->second});
+    emit({source, result, block, argument, it->second});
   };
-  walk_groups(root, [&](MlirOperation op, Group group) {
-    for (int i = 0; i < group.size; ++i) {
-      define(mlirOperationGetResult(op, i), group, i + 1);
+  // walk visits an operation and its blocks before descending into children.
+  walk(root, [&](MlirOperation op, int) {
+    source = position(source);
+    const auto n = mlirOperationGetNumResults(op);
+    for (intptr_t i = 0; i < n; ++i) {
+      define(mlirOperationGetResult(op, i), position(i), 0, 0);
     }
-  }, [&](MlirBlock block, Group group) {
-    for (int i = 0; i < group.size; ++i) {
-      define(mlirBlockGetArgument(block, i), group, i + 1);
+  }, [&](MlirBlock block, size_t index) {
+    const auto n = mlirBlockGetNumArguments(block);
+    for (intptr_t i = 0; i < n; ++i) {
+      define(mlirBlockGetArgument(block, i), 0, position(index), position(i));
     }
   });
   return types;
@@ -179,26 +166,17 @@ void Module::visit_uses(const std::function<void(size_t)>& allocate,
   size_t count = 0;
   // Index the entire module first. Block order need not be dominance order.
   std::vector<MlirOperation> ordered;
-  struct Results { int source, offset; };
-  std::unordered_map<const void*, Results> rows;
-  std::unordered_map<const void*, Group> blocks;
-  walk_groups(mlirModuleGetOperation(module_), [&](MlirOperation op, Group group) {
+  std::unordered_map<const void*, int> rows, blocks;
+  walk(mlirModuleGetOperation(module_), [&](MlirOperation op, int) {
     const auto n = static_cast<size_t>(mlirOperationGetNumOperands(op));
     if (n > INT_MAX || n > std::numeric_limits<size_t>::max() - count) {
       throw Failure("native", "Operand count exceeds supported range.");
     }
     count += n;
-    // Unused definitions still consume IDs but need no lookup entry.
-    for (int i = 0; i < group.size; ++i) {
-      auto result = mlirOperationGetResult(op, i);
-      if (!mlirOpOperandIsNull(mlirValueGetFirstUse(result))) {
-        rows.emplace(op.ptr, Results{group.source, group.offset});
-        break;
-      }
-    }
+    rows.emplace(op.ptr, position(ordered.size()));
     ordered.push_back(op);
-  }, [&](MlirBlock block, Group group) {
-    blocks.emplace(block.ptr, group);
+  }, [&](MlirBlock block, size_t index) {
+    blocks.emplace(block.ptr, position(index));
   });
 
   allocate(count);
@@ -207,18 +185,15 @@ void Module::visit_uses(const std::function<void(size_t)>& allocate,
     const auto n = mlirOperationGetNumOperands(op);
     for (intptr_t i = 0; i < n; ++i) {
       auto value = mlirOperationGetOperand(op, i);
-      OperandUse use{position(row), position(i), 0, 0, 0, 0, 0};
+      OperandUse use{position(row), position(i), 0, 0, 0, 0};
       if (mlirValueIsAOpResult(value)) {
-        const auto& group = rows.at(mlirOpResultGetOwner(value).ptr);
-        use.source = group.source;
+        use.source = rows.at(mlirOpResultGetOwner(value).ptr);
         use.result = position(mlirOpResultGetResultNumber(value));
-        use.value_id = group.offset + use.result;
       } else {
-        const auto& group = blocks.at(mlirBlockArgumentGetOwner(value).ptr);
-        use.source = group.source;
-        use.block = group.block;
+        auto block = mlirBlockArgumentGetOwner(value);
+        use.source = rows.at(mlirBlockGetParentOperation(block).ptr);
+        use.block = blocks.at(block.ptr);
         use.argument = position(mlirBlockArgumentGetArgNumber(value));
-        use.value_id = group.offset + use.argument;
       }
       emit(use);
     }

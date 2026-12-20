@@ -17,11 +17,11 @@ struct Operations {
 
 // One-based indices. Zero denotes a field that does not apply.
 struct OperandUse {
-  int consumer, operand, source, result, block, argument, value_id;
+  int consumer, operand, source, result, block, argument;
 };
 
 struct Definition {
-  int value_id, source, result, block, argument, type_index;
+  int source, result, block, argument, type_index;
 };
 
 class Module {

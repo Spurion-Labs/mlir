@@ -89,10 +89,10 @@ Each row of `mlir_uses()` describes one input (operand). Look up both
 ```r
 uses <- mlir_uses(m)
 uses
-#   consumer operand source result block argument value_id
-# 1        3       1      2     NA     1        1        1
-# 2        3       2      2     NA     1        2        2
-# 3        4       1      3      1    NA       NA        3
+#   consumer operand source result block argument
+# 1        3       1      2     NA     1        1
+# 2        3       2      2     NA     1        2
+# 3        4       1      3      1    NA       NA
 ```
 
 Read the last row first. The return (operation 4) takes its first input
@@ -138,7 +138,7 @@ same unchanged module.
 | Function | One row per | Key |
 | --- | --- | --- |
 | `mlir_ops()` | Operation | Original row number |
-| `mlir_values()` | Operation result or block argument | `value_id` |
+| `mlir_values()` | Operation result or block argument | `source`, `result`, `block`, `argument` |
 | `mlir_uses()` | Input to an operation | `consumer` and `operand` |
 
 `consumer` identifies the operation that reads a value. For an operation
@@ -154,49 +154,34 @@ ops <- mlir_ops(m2)
 values <- mlir_values(m2)
 uses <- mlir_uses(m2)
 values
-#   value_id source result block argument type
-# 1        1      2     NA     1        1  i32
-# 2        2      2     NA     1        2  i32
-# 3        3      3      1    NA       NA  i32
-```
-
-If you only need the type of each input, index the original values table
-directly. This preserves operand order and avoids building a joined table.
-
-```r
-values$type[uses$value_id]
-# [1] "i32" "i32" "i32"
-```
-
-After sorting or filtering `values`, match IDs instead of using row positions.
-A missing definition gives `NA` for that input.
-
-```r
-arguments <- values[!is.na(values$argument), ]
-arguments$type[match(uses$value_id, arguments$value_id)]
-# [1] "i32" "i32" NA
+#   source result block argument type
+# 1      2     NA     1        1  i32
+# 2      2     NA     1        2  i32
+# 3      3      1    NA       NA  i32
 ```
 
 Which values go unused? Start with the definitions and use base R's
-`merge()` with `all.x = TRUE` for a left join. Keep just the key and the
-two input columns from `uses` to avoid duplicating the source columns.
+`merge()` with `all.x = TRUE` to keep every definition. Join on all four
+columns. An operation result uses `source` and `result`. A block argument
+uses `source`, `block` and `argument`. Base R matches the corresponding
+`NA` entries in the remaining fields.
 
 ```r
-inputs <- uses[c("value_id", "consumer", "operand")]
-joined <- merge(values, inputs, by = "value_id", all.x = TRUE)
+key <- c("source", "result", "block", "argument")
+joined <- merge(values, uses, by = key, all.x = TRUE)
 joined$operation <- ops$name[joined$consumer]
-joined <- joined[order(joined$value_id, joined$operand), ]
-joined[c("value_id", "type", "operation", "operand")]
-#   value_id type   operation operand
-# 1        1  i32  arith.addi       1
-# 2        1  i32  arith.addi       2
-# 3        2  i32        <NA>      NA
-# 4        3  i32 func.return       1
+joined <- joined[order(joined$source, joined$argument, joined$operand), ]
+joined[c("source", "argument", "type", "operation", "operand")]
+#   source argument type   operation operand
+# 1      2        1  i32  arith.addi       1
+# 2      2        1  i32  arith.addi       2
+# 3      2        2  i32        <NA>      NA
+# 4      3       NA  i32 func.return       1
 ```
 
-Value 1 supplies both inputs. Value 2 has no consumer, so the join keeps
-it with missing input fields. Value 3 supplies the return. A default inner
-join would drop value 2.
+The first argument supplies both inputs. The second has no consumer, so
+the left join keeps it with missing input fields. The sum supplies the
+return. To find unused definitions directly, use `is.na(joined$consumer)`.
 
 If you plan to sort or filter `ops`, save the original row numbers first
 with `ops$op_id <- seq_len(nrow(ops))`. You can then match `source` and

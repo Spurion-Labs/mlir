@@ -1,6 +1,6 @@
 test_that("empty snapshots have typed columns and reject invalid handles", {
   expect_identical(mlir_values(mlir_module()), data.frame(
-    value_id = integer(), source = integer(), result = integer(),
+    source = integer(), result = integer(),
     block = integer(), argument = integer(), type = character()
   ))
   x <- mlir_context()
@@ -25,18 +25,20 @@ test_that("a left join preserves unused definitions and repeated uses", {
   rm(m)
   invisible(gc())
   expect_identical(values, data.frame(
-    value_id = 1:4, source = c(2L, 2L, 3L, 4L),
+    source = c(2L, 2L, 3L, 4L),
     result = c(NA_integer_, NA_integer_, 1L, 1L),
     block = c(1L, 1L, NA_integer_, NA_integer_),
     argument = c(1L, 2L, NA_integer_, NA_integer_),
     type = c("i32", "i64", "i32", "i32")
   ))
-  joined <- merge(values, uses[c("value_id", "consumer")], by = "value_id", all.x = TRUE)
-  expect_identical(joined$value_id, c(1L, 1L, 2L, 3L, 4L))
+  key <- c("source", "result", "block", "argument")
+  joined <- merge(values, uses, by = key, all.x = TRUE)
+  joined <- joined[order(joined$source, joined$argument, joined$operand), ]
   expect_identical(joined$consumer, c(4L, 4L, NA_integer_, NA_integer_, 5L))
+  expect_identical(joined$type, c("i32", "i32", "i64", "i32", "i32"))
 })
 
-test_that("result IDs follow definitions even when uses reverse their order", {
+test_that("a composite join matches results used in reverse order", {
   reg <- mlir_registry()
   mlir_register(reg, c("func", "arith"))
   m <- mlir_parse("func.func @pair(%a: i32, %b: i32) -> (i1, i32) {
@@ -45,16 +47,17 @@ test_that("result IDs follow definitions even when uses reverse their order", {
   }", mlir_context(reg))
   values <- mlir_values(m)
   uses <- mlir_uses(m)
-  expect_identical(uses$value_id, c(1L, 2L, 4L, 3L), info = "Incorrect definition join")
-  expect_identical(values$type[uses$value_id], c("i32", "i32", "i1", "i32"))
+  key <- c("source", "result", "block", "argument")
+  joined <- merge(uses, values, by = key, all.x = TRUE)
+  joined <- joined[order(joined$consumer, joined$operand), ]
+  expect_identical(joined$type, c("i32", "i32", "i1", "i32"),
+                   info = "Incorrect definition join")
   only_second <- mlir_parse("func.func @carry(%a: i32, %b: i32) -> i1 {
     %sum, %overflow = arith.addui_extended %a, %b : i32, i1
     return %overflow : i1
   }", mlir_context(reg))
-  expect_identical(mlir_uses(only_second)$value_id, c(1L, 2L, 4L))
-  for (field in c("source", "result", "block", "argument")) {
-    expect_identical(values[[field]][uses$value_id], uses[[field]])
-  }
+  other <- merge(mlir_uses(only_second), mlir_values(only_second), by = key)
+  expect_identical(other$type[other$consumer == 4L], "i1")
 })
 
 test_that("type text preserves shaped types and mixed-width adds fail at parse time", {

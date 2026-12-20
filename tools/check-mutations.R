@@ -94,7 +94,7 @@ main <- function() {
   stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "group.offset + use.result", "use.result")
+  mutate("src/module.cpp", "mlirOperationGetResult(op, i), position(i)", "mlirOperationGetResult(op, i), 1")
   bridge_test("Incorrect definition join", "values")
   stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
                       overwrite = TRUE))
