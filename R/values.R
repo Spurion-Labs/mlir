@@ -6,13 +6,15 @@
 #' The snapshot remains usable after the module is collected.
 #'
 #' @param x A live module from [mlir_module()] or [mlir_parse()].
-#' @return A data frame with one-based integer indices and a character type.
+#' @return A data frame with one-based integer indices and a character column
+#'   containing the MLIR type of each definition.
 #'   * `value_id` is the row number in this snapshot before filtering or
 #'     sorting. Join on this column only within the same unchanged module.
 #'   * `source` is the [mlir_ops()] row that produces the result or owns the block.
 #'   * `result` is the result position, or `NA` for a block argument.
-#'   * `block` and `argument` identify the block across the owner's regions
-#'     and the position within that block. Both are `NA` for results.
+#'   * `block` and `argument` give the block number and the position within
+#'     that block. Blocks are numbered across the source operation's regions,
+#'     starting at one for each operation. Both fields are `NA` for results.
 #'   * `type` is the type printed by MLIR, such as `i32` or `tensor<2xf64>`.
 #' @seealso [mlir_uses()] for the operands that refer to these definitions.
 #' @examples

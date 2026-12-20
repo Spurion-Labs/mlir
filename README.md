@@ -2,13 +2,13 @@
 
 Our goal is to make modern compiler infrastructure accessible to R package developers.
 
-**mlir** lets you explore a program as R data frames. It reads
-[MLIR](https://mlir.llvm.org/), a format compilers use to represent
-programs as a collection of operations and the values they exchange.
+**mlir** lets you inspect [MLIR](https://mlir.llvm.org/) programs in R.
+The package uses a relational model with three tables for operations,
+value definitions and operand uses.
 
-- `mlir_parse()` reads MLIR text and checks that it's well formed.
+- `mlir_parse()` parses MLIR text and verifies the module.
 - `mlir_ops()` lists the operations in a program.
-- `mlir_values()` lists every value and its type, including unused values.
+- `mlir_values()` lists each operation result and block argument with its type.
 - `mlir_uses()` tells you where each operation gets its inputs.
 
 ## Example
@@ -43,12 +43,9 @@ data.frame(
 The function adds `x` to itself. Change the second `%x` on the addition
 line to `%y` and both counts become one.
 
-### How the tables fit together
-
-Following Hadley Wickham’s [Tidy Data](https://doi.org/10.18637/jss.v059.i10),
-each table has one kind of row — an operation, a value definition or an input use.
-Within one module, join definitions to uses by `value_id` and look up `source`
-and `consumer` in the operation table.
+For the same unchanged module, join `mlir_values()` and `mlir_uses()` by
+`value_id`. The `source` and `consumer` columns refer to the original row
+numbers in `mlir_ops()`.
 
 [Trace the addition and join the tables in base R →](inst/guides/inspect.md#join-definitions-to-uses)
 

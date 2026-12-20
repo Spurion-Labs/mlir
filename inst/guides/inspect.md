@@ -131,10 +131,9 @@ alone wouldn't tell you that.
 
 ## Join definitions to uses
 
-In static single assignment (SSA) form, each value has one definition and
-can have any number of uses. Following Hadley Wickham’s
-[*Tidy Data*](https://doi.org/10.18637/jss.v059.i10), we give each kind
-of observation its own table.
+In static single assignment (SSA) form, each value has one definition
+and zero or more uses. The relational model links three tables from the
+same unchanged module.
 
 | Function | One row per | Key |
 | --- | --- | --- |
@@ -142,7 +141,11 @@ of observation its own table.
 | `mlir_values()` | Operation result or block argument | `value_id` |
 | `mlir_uses()` | Input to an operation | `consumer` and `operand` |
 
-Use the modified function `m2` above, where the addition reads `%x` twice.
+`consumer` identifies the operation that reads a value. For an operation
+result, `source` identifies the producer. For a block argument, it identifies
+the operation that owns the block. Both refer to original `mlir_ops()` rows.
+
+Use the modified module `m2` above, where the addition reads `%x` twice.
 The two arguments and the sum are three distinct definitions, even though
 all three have the same type.
 
@@ -163,6 +166,15 @@ directly. This preserves operand order and avoids building a joined table.
 ```r
 values$type[uses$value_id]
 # [1] "i32" "i32" "i32"
+```
+
+After sorting or filtering `values`, match IDs instead of using row positions.
+A missing definition gives `NA` for that input.
+
+```r
+arguments <- values[!is.na(values$argument), ]
+arguments$type[match(uses$value_id, arguments$value_id)]
+# [1] "i32" "i32" NA
 ```
 
 Which values go unused? Start with the definitions and use base R's
@@ -186,10 +198,9 @@ Value 1 supplies both inputs. Value 2 has no consumer, so the join keeps
 it with missing input fields. Value 3 supplies the return. A default inner
 join would drop value 2.
 
-IDs are local to one unchanged module. Use the original operation table
-for row lookups, or save `ops$op_id <- seq_len(nrow(ops))` before sorting.
-The `source` row identifies the operation that produced a result or owns
-the block declaring an argument. Printed SSA names can change.
+If you plan to sort or filter `ops`, save the original row numbers first
+with `ops$op_id <- seq_len(nrow(ops))`. You can then match `source` and
+`consumer` against `ops$op_id`.
 
 ## Create and inspect a module
 

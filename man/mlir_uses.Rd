@@ -21,12 +21,13 @@ the block that declares the argument.
 \item \code{block} counts blocks across the source operation's regions in order,
 restarting at one for each source operation.
 \item \code{argument} is the position in that block's argument list.
-\item \code{value_id} identifies the definition in \code{\link[=mlir_values]{mlir_values()}} for this same module.
+\item \code{value_id} identifies the definition in \code{\link[=mlir_values]{mlir_values()}} for the same
+unchanged module.
 }
 }
 \description{
-Inspect static single assignment (SSA) values used by operations. Each
-operand contributes one row, even when an operation uses a value twice.
+Each row describes one operand. Together, \code{consumer} and \code{operand} identify
+a use. If an operation reads a value twice, both rows share its \code{value_id}.
 Unused results and unused arguments have no rows. Rows follow \code{\link[=mlir_ops]{mlir_ops()}}
 order and then operand order. The snapshot contains no native handles.
 }
