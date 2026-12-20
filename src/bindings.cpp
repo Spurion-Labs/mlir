@@ -180,3 +180,19 @@ SEXP cpp_module_uses(SEXP handle) {
     return output.finish();
   });
 }
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_values(SEXP handle) {
+  return run_native([&](rmlir::Diagnostics&) {
+    const auto& module = checked_module(handle);
+    rmlir::IntegerColumns<5> output({"source", "result", "block", "argument", "type"});
+    auto types = module.visit_values([&](size_t n) { output.allocate(n); },
+                                     [&](const rmlir::Definition& def) {
+      output.append({def.source, def.result ? def.result : NA_INTEGER,
+                     def.block ? def.block : NA_INTEGER,
+                     def.argument ? def.argument : NA_INTEGER, def.type_index});
+    });
+    return Rcpp::List::create(Rcpp::_["values"] = output.finish(),
+                              Rcpp::_["types"] = types);
+  });
+}

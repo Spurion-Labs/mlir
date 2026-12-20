@@ -36,11 +36,29 @@ c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp s
   -o "$out/check-native" && "$out/check-native"
 ```
 
+## Memory pressure
+
+After installing this checkout on Linux with glibc and `prlimit`, run
+`Rscript --vanilla tools/check-memory.R` as a standalone command. This
+opt-in test launches two R workers with a 2 GiB address-space cap each.
+It needs about 500 MiB of resident memory on the tested Ubuntu setup.
+
+Each worker parses one million additions. The first leaves about 10 MiB
+free under a 64 MiB R vector heap limit. The second restricts additional
+address space to 1 MiB after parsing. Each inspection must fail three
+times with the expected allocation error. After releasing the pressure,
+both inspections must succeed on the same module. The test checks the
+returned tables again after dropping the module and forcing collection.
+
+These limits target R 4.3.3 on Ubuntu 24.04. Allocator behavior and error
+messages can vary across platforms. The test covers recoverable allocation
+failures. An operating system can also terminate a process under pressure.
+
 ## Mutation testing
 
 From the repository root, run `Rscript tools/check-mutations.R` with the
 development dependencies above. The base R runner builds temporary copies
-and checks eight regressions.
+and checks nine regressions.
 
 - Ignore a supplied R context and create a private one instead. The R test
   must detect that the module belongs to a different context.
@@ -50,6 +68,8 @@ and checks eight regressions.
   visited in the wrong order across blocks.
 - Force all operands produced by operations to refer to result one. The R
   test must detect the missing reference to result two.
+- Assign index one to every result definition. A reversed pair of results must fail to
+  join to the expected definitions.
 - Underestimate and overestimate the operand count by one in separate builds.
   The table writer must reject both mismatches.
 - Retain an extra context owner. The standalone C++ test must detect the

@@ -1,7 +1,7 @@
 #' Trace operand uses to their definitions
 #'
-#' Inspect static single assignment (SSA) values used by operations. Each
-#' operand contributes one row, even when an operation uses a value twice.
+#' Each row describes one operand. Together, `consumer` and `operand` identify
+#' a use. If an operation reads a value twice, both rows refer to the same definition.
 #' Unused results and unused arguments have no rows. Rows follow [mlir_ops()]
 #' order and then operand order. The snapshot contains no native handles.
 #'
@@ -16,7 +16,8 @@
 #'   * `block` counts blocks across the source operation's regions in order,
 #'     restarting at one for each source operation.
 #'   * `argument` is the position in that block's argument list.
-#' @seealso [mlir_ops()] to look up operation names by row number.
+#' @seealso [mlir_values()] for definitions and their types. Join snapshots of
+#'   the same unchanged module by `source`, `result`, `block` and `argument`.
 #' @examples
 #' reg <- mlir_registry()
 #' mlir_register(reg, c("func", "arith"))

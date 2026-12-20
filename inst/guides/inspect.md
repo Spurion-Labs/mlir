@@ -129,6 +129,71 @@ The function still declares two arguments. The first now supplies both
 inputs to the addition, and the second goes unused. The operation names
 alone wouldn't tell you that.
 
+## Join definitions to uses
+
+In static single assignment (SSA) form, each value has one definition
+and zero or more uses. The relational model links three tables from the
+same unchanged module.
+
+| Function | One row per | Key |
+| --- | --- | --- |
+| `mlir_ops()` | Operation | Original row number |
+| `mlir_values()` | Operation result or block argument | `source`, `result`, `block`, `argument` |
+| `mlir_uses()` | Input to an operation | `consumer` and `operand` |
+
+`consumer` identifies the operation that reads a value. For an operation
+result, `source` identifies the producer. For a block argument, it identifies
+the operation that owns the block. Both refer to original `mlir_ops()` rows.
+
+Use `m2` from [Try a change](#try-a-change), where the addition reads `%x` twice.
+The two arguments and the sum are three distinct definitions, even though
+all three have the same type. The `type` column contains MLIR text. For
+example, `i32` describes a 32-bit integer.
+
+```r
+ops <- mlir_ops(m2)
+values <- mlir_values(m2)
+uses <- mlir_uses(m2)
+values
+#   source result block argument type
+# 1      2     NA     1        1  i32
+# 2      2     NA     1        2  i32
+# 3      3      1    NA       NA  i32
+```
+
+Which values go unused? Start with the definitions and use base R's
+`merge()` with `all.x = TRUE` to keep every definition. Join on all four
+columns. An operation result uses `source` and `result`. A block argument
+uses `source`, `block` and `argument`. Base R matches the corresponding
+`NA` entries in the remaining fields.
+
+```r
+key <- c("source", "result", "block", "argument")
+joined <- merge(values, uses, by = key, all.x = TRUE)
+joined$operation <- ops$name[joined$consumer]
+joined <- joined[order(joined$source, joined$argument, joined$operand), ]
+joined[c("source", "argument", "type", "operation", "operand")]
+#   source argument type   operation operand
+# 1      2        1  i32  arith.addi       1
+# 2      2        1  i32  arith.addi       2
+# 3      2        2  i32        <NA>      NA
+# 4      3       NA  i32 func.return       1
+```
+
+The first argument supplies both inputs. The second has no consumer, so
+the left join keeps it with missing input fields. The sum supplies the
+return. To list only the unused definitions, keep rows with no consumer.
+
+```r
+joined[is.na(joined$consumer), c("source", "argument", "type")]
+#   source argument type
+# 3      2        2  i32
+```
+
+If you plan to sort or filter `ops`, save the original row numbers first
+with `ops$op_id <- seq_len(nrow(ops))`. You can then match `source` and
+`consumer` against `ops$op_id`.
+
 ## Create and inspect a module
 
 ```r

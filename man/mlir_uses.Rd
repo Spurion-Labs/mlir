@@ -24,8 +24,8 @@ restarting at one for each source operation.
 }
 }
 \description{
-Inspect static single assignment (SSA) values used by operations. Each
-operand contributes one row, even when an operation uses a value twice.
+Each row describes one operand. Together, \code{consumer} and \code{operand} identify
+a use. If an operation reads a value twice, both rows refer to the same definition.
 Unused results and unused arguments have no rows. Rows follow \code{\link[=mlir_ops]{mlir_ops()}}
 order and then operand order. The snapshot contains no native handles.
 }
@@ -46,5 +46,6 @@ returned <- uses[ops$name[uses$consumer] == "func.return", ]
 ops$name[returned$source]
 }
 \seealso{
-\code{\link[=mlir_ops]{mlir_ops()}} to look up operation names by row number.
+\code{\link[=mlir_values]{mlir_values()}} for definitions and their types. Join snapshots of
+the same unchanged module by \code{source}, \code{result}, \code{block} and \code{argument}.
 }

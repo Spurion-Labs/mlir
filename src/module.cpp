@@ -4,6 +4,7 @@
 #include <climits>
 #include <limits>
 #include <unordered_map>
+#include <utility>
 
 namespace rmlir {
 namespace {
@@ -111,6 +112,53 @@ Operations Module::operations() const {
     result.depths.push_back(depth);
   }, [](MlirBlock, size_t) {});
   return result;
+}
+
+std::vector<std::string> Module::visit_values(
+    const std::function<void(size_t)>& allocate,
+    const std::function<void(const Definition&)>& emit) const {
+  auto root = mlirModuleGetOperation(module_);
+  size_t definitions = 0;
+  auto count = [&](intptr_t n) {
+    if (n < 0 || n > INT_MAX || static_cast<size_t>(n) >
+        std::numeric_limits<size_t>::max() - definitions) {
+      throw Failure("native", "SSA definition count exceeds supported range.");
+    }
+    definitions += static_cast<size_t>(n);
+  };
+  walk(root, [&](MlirOperation op, int) { count(mlirOperationGetNumResults(op)); },
+             [&](MlirBlock block, size_t) { count(mlirBlockGetNumArguments(block)); });
+  allocate(definitions);
+
+  // Types are shared within the context. Print each distinct type once.
+  std::unordered_map<const void*, int> indices;
+  std::vector<std::string> types;
+  int source = 0;
+  auto define = [&](MlirValue value, int result, int block, int argument) {
+    auto type = mlirValueGetType(value);
+    auto [it, inserted] = indices.try_emplace(type.ptr, position(types.size()));
+    if (inserted) {
+      Printer printer;
+      mlirTypePrint(type, append_text, &printer);
+      if (printer.failed) throw Failure("print", "Could not buffer MLIR type.");
+      types.push_back(std::move(printer.text));
+    }
+    emit({source, result, block, argument, it->second});
+  };
+  // walk visits an operation and its blocks before descending into children.
+  walk(root, [&](MlirOperation op, int) {
+    source = position(source);
+    const auto n = mlirOperationGetNumResults(op);
+    for (intptr_t i = 0; i < n; ++i) {
+      define(mlirOperationGetResult(op, i), position(i), 0, 0);
+    }
+  }, [&](MlirBlock block, size_t index) {
+    const auto n = mlirBlockGetNumArguments(block);
+    for (intptr_t i = 0; i < n; ++i) {
+      define(mlirBlockGetArgument(block, i), 0, position(index), position(i));
+    }
+  });
+  return types;
 }
 
 void Module::visit_uses(const std::function<void(size_t)>& allocate,

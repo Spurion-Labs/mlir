@@ -73,6 +73,7 @@ test_that("block numbers distinguish arguments and restart for each function", {
   uses <- mlir_uses(m)
   expect_identical(uses$source, c(2L, 2L, 5L))
   expect_identical(uses$block, c(1L, 2L, 1L))
+  expect_identical(mlir_values(m)$block, c(1L, 2L, 1L))
   expect_identical(uses$argument, c(1L, 1L, 1L))
 })
 
