@@ -41,3 +41,7 @@ cpp_module_values <- function(handle) {
     .Call(`_mlir_cpp_module_values`, handle)
 }
 
+cpp_module_types <- function(handle) {
+    .Call(`_mlir_cpp_module_types`, handle)
+}
+

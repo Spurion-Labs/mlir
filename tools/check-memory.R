@@ -18,9 +18,20 @@ mode <- match.arg(args[1], c("vector", "native"))
 n <- 1000000L
 reg <- mlir_registry()
 mlir_register(reg, c("func", "arith"))
-m <- mlir_parse(paste0("func.func @many(%x: i32) {\n",
-                       strrep("arith.addi %x, %x : i32\n", n), "return\n}"),
-                mlir_context(reg))
+
+# Collect on every allocation in a small copy, including nested shapes.
+check_gc <- function() {
+  m <- mlir_parse("func.func @shape(%a: tensor<?xvector<4xf64>>,
+    %b: tensor<2x3xf64>) { return }", mlir_context(reg))
+  expected <- mlir_types(m)
+  on.exit(gctorture(FALSE))
+  gctorture(TRUE)
+  actual <- mlir_types(m)
+  gctorture(FALSE)
+  stopifnot(identical(actual, expected))
+  message("Type snapshot survived collection at every allocation")
+}
+if (mode == "vector") check_gc()
 
 # Restrict only the disposable worker and leave the hard limit unchanged.
 set_limit <- function(bytes) {
@@ -28,7 +39,8 @@ set_limit <- function(bytes) {
                                sprintf("--as=%.0f:", bytes))) == 0L)
 }
 
-exercise <- function() {
+exercise <- function(m, inspections) {
+  force(inspections)
   if (mode == "vector") {
     # Leave room for some output columns, but never the full table.
     stopifnot(mem.maxVSize() == 64)
@@ -42,7 +54,7 @@ exercise <- function() {
     on.exit(set_limit(2^31))
   }
 
-  for (inspect in list(mlir_values, mlir_uses)) {
+  for (inspect in inspections) {
     for (i in 1:3) {
       err <- tryCatch(inspect(m), error = identity)
       stopifnot(inherits(err, "error"))
@@ -57,7 +69,34 @@ exercise <- function() {
   }
 }
 
-exercise()
+# One repeated scalar type barely allocates a catalogue. Use distinct
+# ranked tensors so the shape vectors alone exceed the available 10 MiB.
+count <- 24000L
+rank <- 64L
+args_text <- sprintf("%%x%d: tensor<%s%dxi8>", seq_len(count),
+                     strrep("1x", rank - 1L), seq_len(count))
+m <- mlir_parse(paste0("func.func @shapes(", paste(args_text, collapse = ","),
+                       ") { return }"), mlir_context(reg))
+rm(args_text)
+exercise(m, list(mlir_types))
+invisible(gc())
+types <- mlir_types(m)
+rm(m)
+invisible(gc())
+stopifnot(nrow(types) == count + 1L, identical(types$type[2], "i8"),
+          all(types$element_type[-2] == "i8"),
+          is.null(types$shape[[2]]),
+          identical(vapply(types$shape[-2], `[[`, numeric(1), rank),
+                    as.numeric(seq_len(count))))
+message(mode, " recovery: ", nrow(types), " types")
+rm(types)
+invisible(gc())
+
+m <- mlir_parse(paste0("func.func @many(%x: i32) {\n",
+                       strrep("arith.addi %x, %x : i32\n", n), "return\n}"),
+                mlir_context(reg))
+
+exercise(m, list(mlir_values, mlir_uses))
 invisible(mem.maxVSize(256))
 invisible(gc())
 values <- mlir_values(m)

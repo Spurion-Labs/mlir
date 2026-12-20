@@ -14,7 +14,7 @@
 #'     that block. Blocks are numbered across the source operation's regions,
 #'     starting at one for each operation. Both fields are `NA` for results.
 #'   * `type` is the type printed by MLIR, such as `i32` or `tensor<2xf64>`.
-#' @seealso [mlir_uses()] for the operands that refer to these definitions.
+#' @seealso [mlir_types()] for structured type metadata and [mlir_uses()] for the operands that refer to these definitions.
 #' @examples
 #' reg <- mlir_registry()
 #' mlir_register(reg, "func")

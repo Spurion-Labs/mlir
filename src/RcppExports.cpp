@@ -112,6 +112,16 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_module_types
+SEXP cpp_module_types(SEXP handle);
+RcppExport SEXP _mlir_cpp_module_types(SEXP handleSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type handle(handleSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_module_types(handle));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_mlir_cpp_registry_create", (DL_FUNC) &_mlir_cpp_registry_create, 0},
@@ -124,6 +134,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_mlir_cpp_module_ops", (DL_FUNC) &_mlir_cpp_module_ops, 1},
     {"_mlir_cpp_module_uses", (DL_FUNC) &_mlir_cpp_module_uses, 1},
     {"_mlir_cpp_module_values", (DL_FUNC) &_mlir_cpp_module_values, 1},
+    {"_mlir_cpp_module_types", (DL_FUNC) &_mlir_cpp_module_types, 1},
     {NULL, NULL, 0}
 };
 

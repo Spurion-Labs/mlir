@@ -3,12 +3,13 @@
 Our goal is to make modern compiler infrastructure accessible to R package developers.
 
 **mlir** lets you inspect [MLIR](https://mlir.llvm.org/) programs in R.
-Three related data frames describe the operations in a module, the values
-they define and where those values are used.
+Four related data frames describe the operations in a module, the values
+they define, their types and where those values are used.
 
 - `mlir_parse()` parses MLIR text and verifies the module.
 - `mlir_ops()` lists the operations in a program.
 - `mlir_values()` lists operation results and block arguments, with types as text.
+- `mlir_types()` lists distinct types, their shapes and their element types.
 - `mlir_uses()` tells you where each operation gets its inputs.
 
 ## Example
@@ -47,6 +48,26 @@ In this relational model, join definitions to uses by `source`, `result`,
 `block` and `argument`. Use tables from the same unchanged module.
 
 [Trace the addition and join the tables in base R →](inst/guides/inspect.md)
+
+## Inspect a tensor
+
+With the registry above, find the dimensions and element width without
+splitting the printed type string.
+
+```r
+m <- mlir_parse("func.func @example(%x: tensor<2x3xf64>) {
+  return
+}", mlir_context(reg))
+types <- mlir_types(m)
+tensor <- subset(types, kind == "tensor")
+tensor$shape[[1]]
+#> [1] 2 3
+types$bit_width[match(tensor$element_type, types$type)]
+#> [1] 64
+```
+
+Join `mlir_values(m)` to `types` by `type`. Each element type has its own row,
+even when no value has that type directly.
 
 ## Install on Ubuntu 24.04
 

@@ -196,3 +196,45 @@ SEXP cpp_module_values(SEXP handle) {
                               Rcpp::_["types"] = types);
   });
 }
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_types(SEXP handle) {
+  return run_native([&](rmlir::Diagnostics&) {
+    const auto& module = checked_module(handle);
+    Rcpp::List columns(5);
+    columns.attr("names") = Rcpp::CharacterVector::create(
+        "type", "kind", "bit_width", "shape", "element");
+    const auto rows = module.types();
+    const int n = static_cast<int>(rows.size());
+    // Root each allocation immediately. Unwind the native snapshot if R
+    // runs out of memory while copying strings or variable-length shapes.
+    Rcpp::unwindProtect([&]() -> SEXP {
+      auto allocate = [](SEXP list, int index, SEXPTYPE kind, R_xlen_t size) {
+        SEXP value = PROTECT(Rf_allocVector(kind, size));
+        SET_VECTOR_ELT(list, index, value);
+        UNPROTECT(1);
+        return value;
+      };
+      SEXP type = allocate(columns, 0, STRSXP, n);
+      SEXP kind = allocate(columns, 1, STRSXP, n);
+      SEXP width = allocate(columns, 2, INTSXP, n);
+      SEXP shape = allocate(columns, 3, VECSXP, n);
+      SEXP element = allocate(columns, 4, INTSXP, n);
+      for (int i = 0; i < n; ++i) {
+        const auto& row = rows[i];
+        SET_STRING_ELT(type, i, Rf_mkChar(row.type.c_str()));
+        SET_STRING_ELT(kind, i, Rf_mkChar(row.kind));
+        INTEGER(width)[i] = row.bit_width ? row.bit_width : NA_INTEGER;
+        INTEGER(element)[i] = row.element ? row.element : NA_INTEGER;
+        if (!row.shape) continue;
+        SEXP dims = allocate(shape, i, REALSXP, row.shape->size());
+        for (size_t j = 0; j < row.shape->size(); ++j) {
+          const auto& size = (*row.shape)[j];
+          REAL(dims)[j] = size ? static_cast<double>(*size) : NA_REAL;
+        }
+      }
+      return R_NilValue;
+    });
+    return columns;
+  });
+}
