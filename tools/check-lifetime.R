@@ -11,6 +11,8 @@ for (i in seq_len(100)) {
   mlir_register(registry, c("arith", "func"))
   registered <- mlir_context(registry)
   constant <- mlir_constant(i, registered)
+  addition <- mlir_add(i, -i, registered)
+  stopifnot(inherits(mlir_try(mlir_add(i, -i, ctx))$error, "mlir_error_dialect"))
   stopifnot(inherits(mlir_try(mlir_constant(i, ctx))$error, "mlir_error_dialect"))
   rm(registry)
   if (i %% 25 == 0) invisible(gc())
@@ -28,6 +30,9 @@ for (i in seq_len(100)) {
   if (i %% 25 == 0) invisible(gc())
   stopifnot(identical(mlir_attributes(constant)$value, paste(i, ": i32")))
   rm(constant)
+  if (i %% 25 == 0) invisible(gc())
+  stopifnot(identical(mlir_uses(addition)$source, c(2L, 3L)))
+  rm(addition)
   if (i %% 25 == 0) invisible(gc())
   stopifnot(identical(snapshot$name, c("builtin.module", "func.func",
                                         "arith.addi", "func.return")),

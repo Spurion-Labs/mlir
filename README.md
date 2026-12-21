@@ -24,6 +24,21 @@ mlir_attributes(m)
 #> 1         2 value 42 : i32
 ```
 
+## Trace an integer addition
+
+Build two constants and inspect which operations supply the addition.
+
+```r
+m <- mlir_add(42L, 8L)
+mlir_uses(m)[c("consumer", "operand", "source")]
+#>   consumer operand source
+#> 1        4       1      2
+#> 2        4       2      3
+```
+
+Operation 4 reads the constants in rows 2 and 3 of `mlir_ops(m)`.
+The module keeps the addition for inspection without evaluating it.
+
 ## Find an unused argument
 
 Can you spot the bug in this function? It's meant to add two integers.
