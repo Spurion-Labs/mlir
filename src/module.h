@@ -42,6 +42,7 @@ struct TypeInfo {
 class Module {
  public:
   explicit Module(const SharedContext& owner);
+  Module(const SharedContext& owner, int32_t value);
   Module(const SharedContext& owner, const std::string& source);
   Module(const Module&) = delete;
   Module& operator=(const Module&) = delete;

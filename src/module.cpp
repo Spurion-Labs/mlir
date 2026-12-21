@@ -1,5 +1,6 @@
 #include "module.h"
 #include "diagnostics.h"
+#include <mlir-c/BuiltinAttributes.h>
 #include <mlir-c/BuiltinTypes.h>
 #include <algorithm>
 #include <climits>
@@ -40,6 +41,28 @@ Module::Module(const SharedContext& owner, const std::string& source)
   if (mlirModuleIsNull(module_)) {
     throw Failure("parse", "MLIR parse failed");
   }
+}
+
+Module::Module(const SharedContext& owner, int32_t value) : Module(owner) {
+  auto ctx = context_->get();
+  auto arith = mlirContextGetOrLoadDialect(ctx, mlirStringRefCreateFromCString("arith"));
+  if (mlirDialectIsNull(arith)) {
+    throw Failure("dialect", "Register arith before creating the context.");
+  }
+
+  auto type = mlirIntegerTypeGet(ctx, 32);
+  auto name = mlirIdentifierGet(ctx, mlirStringRefCreateFromCString("value"));
+  auto attr = mlirNamedAttributeGet(name, mlirIntegerAttrGet(type, value));
+  auto state = mlirOperationStateGet(mlirStringRefCreateFromCString("arith.constant"),
+                                     mlirLocationUnknownGet(ctx));
+  mlirOperationStateAddResults(&state, 1, &type);
+  mlirOperationStateAddAttributes(&state, 1, &attr);
+  auto op = mlirOperationCreate(&state);
+  if (mlirOperationIsNull(op)) {
+    throw Failure("native", "Could not create arith.constant.");
+  }
+  // Transfer immediately. The module cleans up even if verification fails.
+  mlirBlockAppendOwnedOperation(mlirModuleGetBody(module_), op);
 }
 
 Module::~Module() {

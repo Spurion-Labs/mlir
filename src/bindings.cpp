@@ -1,4 +1,5 @@
 #include <Rcpp.h>
+#include <cmath>
 #include "diagnostics.h"
 #include <climits>
 #include "module.h"
@@ -90,14 +91,14 @@ SEXP run_native(Operation operation) {
   }
 }
 
-SEXP make_module(SEXP context, const std::string* source) {
+template <typename... Args>
+SEXP make_module(SEXP context, const Args&... args) {
   return run_native([&](rmlir::Diagnostics& diagnostics) -> SEXP {
     Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
     const auto owner = Rf_isNull(context) ? std::make_shared<Context>()
                                          : checked_context(context);
     rmlir::DiagnosticScope capture(owner->get(), diagnostics);
-    auto module = source ? std::make_unique<Module>(owner, *source)
-                         : std::make_unique<Module>(owner);
+    auto module = std::make_unique<Module>(owner, args...);
     module->verify(owner->get());
     // Transfer ownership only after verification succeeds.
     R_SetExternalPtrAddr(handle, module.release());
@@ -134,12 +135,21 @@ SEXP cpp_context_create(SEXP registry) {
 
 // [[Rcpp::export(rng = false)]]
 SEXP cpp_module_create(SEXP context) {
-  return make_module(context, nullptr);
+  return make_module(context);
 }
 
 // [[Rcpp::export(rng = false)]]
 SEXP cpp_module_parse(std::string source, SEXP context) {
-  return make_module(context, &source);
+  return make_module(context, source);
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_constant(double value, SEXP context) {
+  if (!std::isfinite(value) || value != std::trunc(value) ||
+      value < INT32_MIN || value > INT32_MAX) {
+    Rcpp::stop("Expected an integer in the signed i32 range.");
+  }
+  return make_module(context, static_cast<int32_t>(value));
 }
 
 // [[Rcpp::export(rng = false)]]
