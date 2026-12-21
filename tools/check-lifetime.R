@@ -26,6 +26,7 @@ for (i in seq_len(100)) {
   values <- mlir_values(fn)
   uses <- mlir_uses(fn)
   snapshot <- mlir_ops(fn)
+  copy <- mlir_clone(fn)
   rm(fn, registered)
   if (i %% 25 == 0) invisible(gc())
   stopifnot(identical(mlir_attributes(constant)$value, paste(i, ": i32")))
@@ -34,6 +35,8 @@ for (i in seq_len(100)) {
   stopifnot(identical(mlir_uses(addition)$source, c(2L, 3L)))
   rm(addition)
   if (i %% 25 == 0) invisible(gc())
+  stopifnot(identical(mlir_uses(copy), uses), identical(mlir_ops(copy), snapshot))
+  rm(copy)
   stopifnot(identical(snapshot$name, c("builtin.module", "func.func",
                                         "arith.addi", "func.return")),
             identical(types$shape, list(NA_real_, 4, NULL)),

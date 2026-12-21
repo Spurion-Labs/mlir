@@ -84,6 +84,16 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// cpp_module_clone
+SEXP cpp_module_clone(SEXP source);
+RcppExport SEXP _mlir_cpp_module_clone(SEXP sourceSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type source(sourceSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_module_clone(source));
+    return rcpp_result_gen;
+END_RCPP
+}
 // cpp_module_text
 SEXP cpp_module_text(SEXP handle);
 RcppExport SEXP _mlir_cpp_module_text(SEXP handleSEXP) {
@@ -164,6 +174,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_mlir_cpp_module_parse", (DL_FUNC) &_mlir_cpp_module_parse, 2},
     {"_mlir_cpp_module_constant", (DL_FUNC) &_mlir_cpp_module_constant, 2},
     {"_mlir_cpp_module_add", (DL_FUNC) &_mlir_cpp_module_add, 3},
+    {"_mlir_cpp_module_clone", (DL_FUNC) &_mlir_cpp_module_clone, 1},
     {"_mlir_cpp_module_text", (DL_FUNC) &_mlir_cpp_module_text, 1},
     {"_mlir_cpp_module_belongs_to", (DL_FUNC) &_mlir_cpp_module_belongs_to, 2},
     {"_mlir_cpp_module_ops", (DL_FUNC) &_mlir_cpp_module_ops, 1},

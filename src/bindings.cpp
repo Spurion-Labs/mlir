@@ -164,6 +164,16 @@ SEXP cpp_module_add(double lhs, double rhs, SEXP context) {
 }
 
 // [[Rcpp::export(rng = false)]]
+SEXP cpp_module_clone(SEXP source) {
+  return run_native([&](rmlir::Diagnostics& diagnostics) -> SEXP {
+    Rcpp::XPtr<Module> handle(static_cast<Module*>(nullptr), true, module_tag());
+    auto copy = checked_module(source).clone(diagnostics);
+    R_SetExternalPtrAddr(handle, copy.release());
+    return handle;
+  });
+}
+
+// [[Rcpp::export(rng = false)]]
 SEXP cpp_module_text(SEXP handle) {
   return run_native([&](rmlir::Diagnostics&) {
     return Rcpp::wrap(checked_module(handle).assembly());

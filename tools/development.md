@@ -43,7 +43,8 @@ For integer tables, see [column allocation and benchmarks](inspection.md).
 ## Check native ownership
 
 This standalone test checks context lifetimes, mismatched contexts and
-attribute text after the module and context are gone.
+attribute text after the module and context are gone. It also changes a cloned
+addition to `8 + 8` and verifies that the original still contains `42 + 8`.
 
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
