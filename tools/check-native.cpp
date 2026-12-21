@@ -55,6 +55,36 @@ void check_attributes() {
           "Constant attribute lost after context destruction");
 }
 
+namespace rmlir {
+void check_clone_independence() {
+  auto owner = std::make_shared<Context>();
+  Registry registry;
+  registry.insert({"arith"});
+  registry.append_to(owner->get());
+  Diagnostics diagnostics;
+  Module original(owner, 42, 8);
+  const auto before = original.assembly();
+  auto copy = original.clone(diagnostics);
+  require(copy->assembly() == before, "Clone differs before mutation");
+
+  // Change only the first constant in the copy, turning 42 + 8 into 8 + 8.
+  auto lhs = mlirBlockGetFirstOperation(mlirModuleGetBody(copy->module_));
+  require(!mlirOperationIsNull(lhs), "Missing first constant");
+  auto rhs = mlirOperationGetNextInBlock(lhs);
+  require(!mlirOperationIsNull(rhs), "Missing second constant");
+  auto name = mlirStringRefCreateFromCString("value");
+  auto eight = mlirOperationGetAttributeByName(rhs, name);
+  require(!mlirAttributeIsNull(eight), "Missing second constant value");
+  mlirOperationSetAttributeByName(lhs, name, eight);
+
+  copy->verify(owner->get());
+  original.verify(owner->get());
+  require(original.assembly() == before, "Editing the clone changed the original");
+  Module expected(owner, 8, 8);
+  require(copy->assembly() == expected.assembly(), "Clone did not change to 8 + 8");
+}
+} // namespace rmlir
+
 void check_clone() {
   using namespace rmlir;
   auto owner = std::make_shared<Context>();
@@ -80,6 +110,7 @@ void check_clone() {
 }
 
 int main() try {
+  rmlir::check_clone_independence();
   check_clone();
   check_attributes();
   check_registry();

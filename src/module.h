@@ -65,6 +65,8 @@ class Module {
                   const std::function<void(const OperandUse&)>& emit) const;
 
  private:
+  // Only the standalone native test mutates a clone directly.
+  friend void check_clone_independence();
   explicit Module(const Module& source);
 
   // Keep the context alive through destruction of the module.
