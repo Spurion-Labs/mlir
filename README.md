@@ -12,6 +12,18 @@ with five R data frames.
 | `mlir_types()` | Distinct type, including element types |
 | `mlir_uses()` | Input to an operation |
 
+## Build an integer constant
+
+Create a verified module and inspect the constant without writing assembly.
+
+```r
+library(mlir)
+m <- mlir_constant(42L)
+mlir_attributes(m)
+#>   operation  name    value
+#> 1         2 value 42 : i32
+```
+
 ## Find an unused argument
 
 Can you spot the bug in this function? It's meant to add two integers.

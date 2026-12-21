@@ -3,6 +3,7 @@
 S3method(as.character,mlir_module)
 S3method(print,mlir_module)
 export(mlir_attributes)
+export(mlir_constant)
 export(mlir_context)
 export(mlir_module)
 export(mlir_ops)
