@@ -143,13 +143,24 @@ SEXP cpp_module_parse(std::string source, SEXP context) {
   return make_module(context, source);
 }
 
-// [[Rcpp::export(rng = false)]]
-SEXP cpp_module_constant(double value, SEXP context) {
+namespace {
+int32_t checked_i32(double value) {
   if (!std::isfinite(value) || value != std::trunc(value) ||
       value < INT32_MIN || value > INT32_MAX) {
     Rcpp::stop("Expected an integer in the signed i32 range.");
   }
-  return make_module(context, static_cast<int32_t>(value));
+  return static_cast<int32_t>(value);
+}
+} // namespace
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_constant(double value, SEXP context) {
+  return make_module(context, checked_i32(value));
+}
+
+// [[Rcpp::export(rng = false)]]
+SEXP cpp_module_add(double lhs, double rhs, SEXP context) {
+  return make_module(context, checked_i32(lhs), checked_i32(rhs));
 }
 
 // [[Rcpp::export(rng = false)]]
