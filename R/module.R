@@ -4,8 +4,9 @@
 #' directly for interactive inspection or extract its assembly as text.
 #'
 #' @details
-#' Assignment shares the same native module. When its last R reference
-#' becomes unreachable, a finalizer can release the module. Each module keeps
+#' Assignment shares the same native module. Use [mlir_clone()] for a copy.
+#' A finalizer can release a module once its last R reference becomes
+#' unreachable. Each module keeps
 #' its context alive until the module itself is released.
 #' Handles belong to the current R session. A serialized handle cannot
 #' be used after restoration. Save the assembly string instead.

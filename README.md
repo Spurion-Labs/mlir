@@ -39,6 +39,20 @@ mlir_uses(m)[c("consumer", "operand", "source")]
 Operation 4 reads the constants in rows 2 and 3 of `mlir_ops(m)`.
 The module keeps the addition for inspection without evaluating it.
 
+## Keep an independent copy
+
+Assignment shares a module. Clone it to keep a separate copy of the operations
+in the same context. Either module can be released first.
+
+```r
+original <- mlir_add(42L, 8L)
+copy <- mlir_clone(original)
+identical(original, copy)
+#> [1] FALSE
+identical(as.character(original), as.character(copy))
+#> [1] TRUE
+```
+
 ## Find an unused argument
 
 Can you spot the bug in this function? It's meant to add two integers.
