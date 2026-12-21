@@ -90,6 +90,25 @@ Module::Module(const SharedContext& owner, int32_t lhs, int32_t rhs) : Module(ow
   append_result(block, state);
 }
 
+Module::Module(const Module& source) : context_(source.context_) {
+  auto op = mlirOperationClone(mlirModuleGetOperation(source.module_));
+  if (mlirOperationIsNull(op)) {
+    throw Failure("native", "Could not clone MLIR module.");
+  }
+  // The module is a view of the same owned operation. Destroy it only once.
+  module_ = mlirModuleFromOperation(op);
+  if (mlirModuleIsNull(module_)) {
+    mlirOperationDestroy(op);
+    throw Failure("native", "Cloned operation is not a module.");
+  }
+}
+
+std::unique_ptr<Module> Module::clone(Diagnostics& diagnostics) const {
+  DiagnosticScope capture(context_->get(), diagnostics);
+  std::unique_ptr<Module> copy(new Module(*this));
+  copy->verify(context_->get());
+  return copy;
+}
 
 Module::~Module() {
   mlirModuleDestroy(module_);
