@@ -25,6 +25,10 @@ cpp_module_constant <- function(value, context) {
     .Call(`_mlir_cpp_module_constant`, value, context)
 }
 
+cpp_module_add <- function(lhs, rhs, context) {
+    .Call(`_mlir_cpp_module_add`, lhs, rhs, context)
+}
+
 cpp_module_text <- function(handle) {
     .Call(`_mlir_cpp_module_text`, handle)
 }
