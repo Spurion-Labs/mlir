@@ -4,7 +4,7 @@
 #include <mlir/IR/Verifier.h>
 #include <mlir/Parser/Parser.h>
 #include <llvm/Support/raw_ostream.h>
-#include <mlir-c/BuiltinTypes.h>
+#include <mlir/IR/BuiltinTypes.h>
 #include <algorithm>
 #include <climits>
 #include <limits>
@@ -132,74 +132,54 @@ void walk_definitions(MlirOperation root, Define define) {
   });
 }
 
-std::string print_type(MlirType type) {
-  Printer printer;
-  mlirTypePrint(type, append_text, &printer);
-  if (printer.failed) throw Failure("print", "Could not buffer MLIR type.");
-  return std::move(printer.text);
+template <typename T>
+std::string printed(T value) {
+  std::string text;
+  llvm::raw_string_ostream stream(text);
+  value.print(stream);
+  return text;
 }
 
-// MLIR 18 exposes individual float predicates through its C API.
-int float_width(MlirType type) {
-  if (mlirTypeIsAF64(type)) return 64;
-  if (mlirTypeIsAF32(type) || mlirTypeIsATF32(type)) return 32;
-  if (mlirTypeIsAF16(type) || mlirTypeIsABF16(type)) return 16;
-  if (mlirTypeIsAFloat8E5M2(type) || mlirTypeIsAFloat8E4M3FN(type) ||
-      mlirTypeIsAFloat8E5M2FNUZ(type) || mlirTypeIsAFloat8E4M3FNUZ(type) ||
-      mlirTypeIsAFloat8E4M3B11FNUZ(type)) return 8;
-  // MLIR 18 has no C predicates for these two builtins. Compare against
-  // canonical types in the same context without interpreting printed keys.
-  auto ctx = mlirTypeGetContext(type);
-  if (mlirTypeEqual(type, mlirTypeParseGet(ctx, mlirStringRefCreateFromCString("f80"))))
-    return 80;
-  if (mlirTypeEqual(type, mlirTypeParseGet(ctx, mlirStringRefCreateFromCString("f128"))))
-    return 128;
-  return 0;
-}
-
-// Return the borrowed element type, if any. Only copied metadata leaves Module.
-MlirType describe(MlirType type, TypeInfo& row) {
-  row.type = print_type(type);
-  if (mlirTypeIsAShaped(type)) {
-    const bool vector = mlirTypeIsAVector(type);
+// Only copied metadata leaves the module. Element types borrow the context.
+mlir::Type describe(mlir::Type type, TypeInfo& row) {
+  row.type = printed(type);
+  if (auto shaped = llvm::dyn_cast<mlir::ShapedType>(type)) {
+    auto vector = llvm::dyn_cast<mlir::VectorType>(type);
     if (vector) row.kind = "vector";
-    else if (mlirTypeIsATensor(type)) row.kind = "tensor";
-    else if (mlirTypeIsAMemRef(type) || mlirTypeIsAUnrankedMemRef(type))
-      row.kind = "memref";
-    if (mlirShapedTypeHasRank(type)) {
-      const auto rank = mlirShapedTypeGetRank(type);
-      auto& shape = row.shape.emplace(rank);
-      for (int64_t i = 0; i < rank; ++i) {
-        if (mlirShapedTypeIsDynamicDim(type, i) ||
-            (vector && mlirVectorTypeIsDimScalable(type, i))) continue;
-        const auto size = mlirShapedTypeGetDimSize(type, i);
+    else if (llvm::isa<mlir::TensorType>(type)) row.kind = "tensor";
+    else if (llvm::isa<mlir::BaseMemRefType>(type)) row.kind = "memref";
+    if (shaped.hasRank()) {
+      auto& shape = row.shape.emplace(shaped.getRank());
+      for (int64_t i = 0; i < shaped.getRank(); ++i) {
+        if (shaped.isDynamicDim(i) || (vector && vector.getScalableDims()[i])) continue;
+        const auto size = shaped.getDimSize(i);
         if (size > (int64_t{1} << 53))
           throw Failure("native", "MLIR dimension exceeds R's exact numeric range.");
         shape[i] = size;
       }
     }
-    return mlirShapedTypeGetElementType(type);
+    return shaped.getElementType();
   }
-  if (mlirTypeIsAComplex(type)) {
+  if (auto complex = llvm::dyn_cast<mlir::ComplexType>(type)) {
     row.kind = "complex";
-    return mlirComplexTypeGetElementType(type);
+    return complex.getElementType();
   }
-  if (mlirTypeIsAInteger(type)) {
+  if (auto integer = llvm::dyn_cast<mlir::IntegerType>(type)) {
     row.kind = "integer";
-    row.bit_width = mlirIntegerTypeGetWidth(type);
-  } else if (mlirTypeIsAIndex(type)) {
-    row.kind = "index";
-  } else if (mlirTypeIsATuple(type)) {
-    row.kind = "tuple";
-  } else if (mlirTypeIsAFunction(type)) {
-    row.kind = "function";
-  } else if (mlirTypeIsANone(type)) {
-    row.kind = "none";
-  } else if (int width = float_width(type)) {
+    row.bit_width = integer.getWidth();
+  } else if (auto floating = llvm::dyn_cast<mlir::FloatType>(type)) {
     row.kind = "float";
-    row.bit_width = width;
+    row.bit_width = floating.getWidth();
+  } else if (llvm::isa<mlir::IndexType>(type)) {
+    row.kind = "index";
+  } else if (llvm::isa<mlir::TupleType>(type)) {
+    row.kind = "tuple";
+  } else if (llvm::isa<mlir::FunctionType>(type)) {
+    row.kind = "function";
+  } else if (llvm::isa<mlir::NoneType>(type)) {
+    row.kind = "none";
   }
-  return {nullptr};
+  return {};
 }
 } // namespace
 
@@ -254,9 +234,9 @@ std::vector<std::string> Module::visit_values(
   std::unordered_map<const void*, int> indices;
   std::vector<std::string> types;
   auto define = [&](int source, MlirValue value, int result, int block, int argument) {
-    auto type = mlirValueGetType(value);
-    auto [it, inserted] = indices.try_emplace(type.ptr, position(types.size()));
-    if (inserted) types.push_back(print_type(type));
+    auto type = unwrap(value).getType();
+    auto [it, inserted] = indices.try_emplace(type.getAsOpaquePointer(), position(types.size()));
+    if (inserted) types.push_back(printed(type));
     emit({source, result, block, argument, it->second});
   };
   walk_definitions(root, define);
@@ -268,10 +248,10 @@ std::vector<TypeInfo> Module::types() const {
   std::unordered_map<const void*, int> indices;
   // Follow each element chain iteratively, stopping at an existing row.
   walk_definitions(mlirModuleGetOperation(module_), [&](int, MlirValue value, int, int, int) {
-    auto type = mlirValueGetType(value);
+    auto type = unwrap(value).getType();
     int parent = 0;
-    while (!mlirTypeIsNull(type)) {
-      auto [it, inserted] = indices.try_emplace(type.ptr, position(rows.size()));
+    while (type) {
+      auto [it, inserted] = indices.try_emplace(type.getAsOpaquePointer(), position(rows.size()));
       if (parent) rows[parent - 1].element = it->second;
       if (!inserted) break;
       parent = it->second;
