@@ -49,8 +49,8 @@ addition to `8 + 8` and verifies that the original still contains `42 + 8`.
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
-c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/inspection.cpp src/builders.cpp src/diagnostics.cpp \
-  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIArith -lMLIRCAPIFunc -lMLIRCAPIIR -lMLIR -lLLVM-18 \
+c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/inspection.cpp src/builders.cpp src/diagnostics.cpp src/registry.cpp \
+  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
 
