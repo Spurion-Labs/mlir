@@ -1,5 +1,5 @@
 #include "module.h"
-#include <mlir/CAPI/IR.h>
+#include <mlir/IR/Operation.h>
 #include <mlir/IR/BuiltinTypes.h>
 #include <llvm/Support/raw_ostream.h>
 #include <algorithm>
@@ -111,7 +111,7 @@ mlir::Type describe(mlir::Type type, TypeInfo& row) {
 
 Operations Module::operations() const {
   Operations result;
-  walk(unwrap(module_).getOperation(), [&](mlir::Operation* op, int depth) {
+  walk(module_.get(), [&](mlir::Operation* op, int depth) {
     result.names.push_back(op->getName().getStringRef().str());
     result.depths.push_back(depth);
   }, [](mlir::Block*, size_t) {});
@@ -121,7 +121,7 @@ Operations Module::operations() const {
 std::vector<Attribute> Module::attributes() const {
   std::vector<Attribute> rows;
   int operation = 0;
-  walk(unwrap(module_).getOperation(), [&](mlir::Operation* op, int) {
+  walk(module_.get(), [&](mlir::Operation* op, int) {
     operation = position(operation);
     // Include both inherent and discardable attributes.
     for (auto attr : op->getAttrs()) {
@@ -134,7 +134,7 @@ std::vector<Attribute> Module::attributes() const {
 std::vector<std::string> Module::visit_values(
     const std::function<void(size_t)>& allocate,
     const std::function<void(const Definition&)>& emit) const {
-  auto root = unwrap(module_).getOperation();
+  auto root = module_.get();
   size_t definitions = 0;
   auto count = [&](intptr_t n) {
     if (n < 0 || n > INT_MAX || static_cast<size_t>(n) >
@@ -164,7 +164,7 @@ std::vector<TypeInfo> Module::types() const {
   std::vector<TypeInfo> rows;
   std::unordered_map<const void*, int> indices;
   // Follow each element chain iteratively, stopping at an existing row.
-  walk_definitions(unwrap(module_).getOperation(), [&](int, mlir::Value value, int, int, int) {
+  walk_definitions(module_.get(), [&](int, mlir::Value value, int, int, int) {
     auto type = value.getType();
     int parent = 0;
     while (type) {
@@ -184,7 +184,7 @@ void Module::visit_uses(const std::function<void(size_t)>& allocate,
   // Index the entire module first. Block order need not be dominance order.
   std::vector<mlir::Operation*> ordered;
   std::unordered_map<const void*, int> rows, blocks;
-  walk(unwrap(module_).getOperation(), [&](mlir::Operation* op, int) {
+  walk(module_.get(), [&](mlir::Operation* op, int) {
     const auto n = static_cast<size_t>(op->getNumOperands());
     if (n > INT_MAX || n > std::numeric_limits<size_t>::max() - count) {
       throw Failure("native", "Operand count exceeds supported range.");

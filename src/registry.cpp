@@ -1,5 +1,4 @@
 #include "registry.h"
-#include <mlir/CAPI/IR.h>
 #include <mlir/Dialect/Arith/IR/Arith.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/IR/DialectRegistry.h>
@@ -22,8 +21,8 @@ std::vector<std::string> Registry::insert(const std::vector<std::string>& names)
   return unknown;
 }
 
-void Registry::append_to(MlirContext context) const {
-  unwrap(context)->appendDialectRegistry(*registry_);
+void Registry::append_to(mlir::MLIRContext* context) const {
+  context->appendDialectRegistry(*registry_);
 }
 
 } // namespace rmlir

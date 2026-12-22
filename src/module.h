@@ -3,11 +3,14 @@
 
 #include "context.h"
 #include "diagnostics.h"
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+namespace mlir { class Operation; class ModuleOp; }
 
 namespace rmlir {
 
@@ -50,8 +53,8 @@ class Module {
   ~Module();
 
   std::unique_ptr<Module> clone(Diagnostics& diagnostics) const;
-  bool belongs_to(MlirContext requested) const;
-  void verify(MlirContext requested) const;
+  bool belongs_to(mlir::MLIRContext* requested) const;
+  void verify(mlir::MLIRContext* requested) const;
   std::string assembly() const;
   Operations operations() const;
   std::vector<Attribute> attributes() const;
@@ -71,7 +74,9 @@ class Module {
 
   // Keep the context alive through destruction of the module.
   SharedContext context_;
-  MlirModule module_;
+  struct Destroy { void operator()(mlir::Operation* op) const noexcept; };
+  std::unique_ptr<mlir::Operation, Destroy> module_;
+  mlir::ModuleOp root() const;
 };
 
 } // namespace rmlir

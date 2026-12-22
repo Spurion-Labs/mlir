@@ -30,7 +30,7 @@ native_test <- function(expected = NULL) {
   run("c++", c("-std=c++17", "-DNDEBUG", "-Isrc", paste0("-I", prefix, "/include"),
                "tools/check-native.cpp", "src/module.cpp", "src/inspection.cpp", "src/builders.cpp", "src/diagnostics.cpp",
                "src/registry.cpp", paste0("-L", lib),
-               paste0("-Wl,-rpath,", lib), "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
+               paste0("-Wl,-rpath,", lib), "-lMLIR", "-lLLVM-18",
                "-o", "check-native"))
   run("./check-native", expected = expected)
 }
@@ -111,9 +111,9 @@ main <- function() {
   }
 
   # Check lifetime independently with assertions disabled.
-  mutate("src/module.cpp", "module_ = mlirModuleCreateEmpty",
-         "static auto retained = context_;\n  module_ = mlirModuleCreateEmpty")
-  native_test("Context retained after last module")
+  mutate("src/module.cpp", "module_.reset(mlir::ModuleOp::create",
+         "static std::vector<SharedContext> retained; retained.push_back(context_);\n  module_.reset(mlir::ModuleOp::create")
+  native_test("Context retained after clone destruction")
 }
 
 main()

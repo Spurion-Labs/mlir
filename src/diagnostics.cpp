@@ -1,5 +1,4 @@
 #include "diagnostics.h"
-#include <mlir/CAPI/IR.h>
 #include <mlir/IR/Diagnostics.h>
 #include <llvm/Support/raw_ostream.h>
 
@@ -32,9 +31,9 @@ Diagnostic copy_diagnostic(const mlir::Diagnostic& diagnostic) {
 }
 } // namespace
 
-DiagnosticScope::DiagnosticScope(MlirContext context, Diagnostics& output)
+DiagnosticScope::DiagnosticScope(mlir::MLIRContext* context, Diagnostics& output)
     : handler_(std::make_unique<mlir::ScopedDiagnosticHandler>(
-          unwrap(context), [&output](mlir::Diagnostic& diagnostic) noexcept {
+          context, [&output](mlir::Diagnostic& diagnostic) noexcept {
             try {
               output.push_back(copy_diagnostic(diagnostic));
               return mlir::success();

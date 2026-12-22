@@ -5,7 +5,7 @@ Version: 0.0.0.9000
 Authors@R: person("Alexandros", "Kouretsis", role = c("aut", "cre"),
     email = "22891491+AleKoure@users.noreply.github.com")
 Description: Create, parse and inspect Multi-Level Intermediate Representation
-    (MLIR) modules from R using the LLVM project's C and C++ APIs. Manage native
+    (MLIR) modules from R using the LLVM project's C++ API. Manage native
     module lifetimes and print verified modules as assembly text.
 License: MIT + file LICENSE
 Encoding: UTF-8

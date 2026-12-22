@@ -33,10 +33,8 @@ R -d "valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitco
 - `cpp_module_attributes()` in `src/bindings.cpp` protects the R columns
   during allocation. `R/attributes.R` checks the names and returns a data frame.
 
-MLIR 18 can list discardable attributes, but looking up an inherent
-attribute such as a constant's value requires its name. We use the deprecated
-`mlirOperationGetNumAttributes` and `mlirOperationGetAttribute` to list both
-kinds. Track replacements in [LLVM issue #254658](https://github.com/llvm/llvm-project/issues/254658).
+`Operation::getAttrs()` lists both inherent attributes such as a constant value
+and discardable attributes supplied by the user.
 
 For integer tables, see [column allocation and benchmarks](inspection.md).
 
@@ -50,7 +48,7 @@ addition to `8 + 8` and verifies that the original still contains `42 + 8`.
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
 c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/inspection.cpp src/builders.cpp src/diagnostics.cpp src/registry.cpp \
-  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIIR -lMLIR -lLLVM-18 \
+  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
 
@@ -101,11 +99,11 @@ build error or missing mutation site fails the command.
 
 Keep MLIR C++ headers in the implementation file that uses them. For example,
 `src/builders.cpp` defines constructors declared in `module.h`. Neither the
-Rcpp bridge nor other translation units need the arithmetic headers.
+Rcpp bridge nor the shared headers need the arithmetic headers.
 
 1. Capture the existing R behavior first, including the public call, condition
    classes and diagnostic fields. Compare the resulting IR with parsed IR.
-2. Borrow the existing module with `unwrap`. Check dialect availability by
+2. Borrow the existing module with `root()`. Check dialect availability by
    name before building operations so the caller's registry stays in control.
    Insert operands in separate statements to preserve their order.
 3. Keep ownership in `Module`. Inserted operations belong to the block.
