@@ -74,10 +74,6 @@ MlirValue append_constant(MlirBlock block, MlirType type, int32_t value) {
 }
 } // namespace
 
-Module::Module(const SharedContext& owner, int32_t value) : Module(owner) {
-  append_constant(mlirModuleGetBody(module_), arithmetic_i32(context_->get()), value);
-}
-
 Module::Module(const SharedContext& owner, int32_t lhs, int32_t rhs) : Module(owner) {
   auto type = arithmetic_i32(context_->get());
   auto block = mlirModuleGetBody(module_);
