@@ -74,7 +74,7 @@ main <- function() {
   stopifnot(file.copy(file.path(root, "src/bindings.cpp"), "src/bindings.cpp",
                       overwrite = TRUE))
 
-  mutate("src/diagnostics.cpp", "i < count", "i < 0")
+  mutate("src/diagnostics.cpp", "result.notes.push_back(copy_diagnostic(note));", "(void)note;")
   bridge_test("Missing original definition", "conditions")
   stopifnot(file.copy(file.path(root, "src/diagnostics.cpp"), "src/diagnostics.cpp",
                       overwrite = TRUE))

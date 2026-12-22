@@ -1,10 +1,13 @@
 #ifndef RMLIR_DIAGNOSTICS_H
 #define RMLIR_DIAGNOSTICS_H
 
-#include <mlir-c/Diagnostics.h>
+#include <mlir-c/IR.h>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+namespace mlir { class ScopedDiagnosticHandler; }
 
 namespace rmlir {
 
@@ -33,8 +36,7 @@ class DiagnosticScope {
   DiagnosticScope& operator=(const DiagnosticScope&) = delete;
 
  private:
-  MlirContext context_;
-  MlirDiagnosticHandlerID id_;
+  std::unique_ptr<mlir::ScopedDiagnosticHandler> handler_;
 };
 
 } // namespace rmlir

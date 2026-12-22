@@ -1,3 +1,4 @@
+#include <mlir-c/Diagnostics.h>
 // Standalone ownership regression test. Compile without R or Rcpp.
 #include "diagnostics.h"
 #include "module.h"
