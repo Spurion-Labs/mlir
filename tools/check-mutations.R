@@ -28,7 +28,7 @@ native_test <- function(expected = NULL) {
   prefix <- Sys.getenv("MLIR_PREFIX", "/usr/lib/llvm-18")
   lib <- file.path(prefix, "lib")
   run("c++", c("-std=c++17", "-DNDEBUG", "-Isrc", paste0("-I", prefix, "/include"),
-               "tools/check-native.cpp", "src/module.cpp", "src/diagnostics.cpp", paste0("-L", lib),
+               "tools/check-native.cpp", "src/module.cpp", "src/builders.cpp", "src/diagnostics.cpp", paste0("-L", lib),
                paste0("-Wl,-rpath,", lib), "-lMLIRCAPIArith", "-lMLIRCAPIFunc", "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
                "-o", "check-native"))
   run("./check-native", expected = expected)
