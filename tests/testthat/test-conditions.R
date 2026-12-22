@@ -86,3 +86,25 @@ test_that("the bridge preserves diagnostics and dispatches by kind", {
   expect_warning(out <- mlir_call(result), class = "mlir_warning")
   expect_identical(out, 42L)
 })
+
+test_that("arithmetic dialect failures retain the public call and diagnostic", {
+  ctx <- mlir_context()
+  for (expr in list(quote(mlir_constant(1L, ctx)), quote(mlir_add(1L, 2L, ctx)))) {
+    e <- mlir_try(eval(expr))$error
+    expect_s3_class(e, "mlir_error_dialect")
+    expect_identical(conditionCall(e), expr)
+    expect_identical(e$severity, "error")
+    expect_identical(e$diagnostic, "Register arith before creating the context.")
+    expect_identical(e$diagnostics, list())
+  }
+  expect_s3_class(mlir_module(ctx), "mlir_module")
+})
+
+test_that("a real Rcpp exception retains its cause across the condition bridge", {
+  # Bypass public input validation to exercise the native i32 guard.
+  e <- mlir_try(mlir_call(cpp_module_add(1, 0.5, NULL)))$error
+  expect_s3_class(e, "mlir_error_native")
+  expect_s3_class(e$parent, "C++Error")
+  expect_identical(conditionMessage(e), conditionMessage(e$parent))
+  expect_match(conditionMessage(e), "signed i32 range")
+})

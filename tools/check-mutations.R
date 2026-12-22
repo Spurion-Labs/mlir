@@ -28,8 +28,9 @@ native_test <- function(expected = NULL) {
   prefix <- Sys.getenv("MLIR_PREFIX", "/usr/lib/llvm-18")
   lib <- file.path(prefix, "lib")
   run("c++", c("-std=c++17", "-DNDEBUG", "-Isrc", paste0("-I", prefix, "/include"),
-               "tools/check-native.cpp", "src/module.cpp", "src/diagnostics.cpp", paste0("-L", lib),
-               paste0("-Wl,-rpath,", lib), "-lMLIRCAPIArith", "-lMLIRCAPIFunc", "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
+               "tools/check-native.cpp", "src/module.cpp", "src/inspection.cpp", "src/builders.cpp", "src/diagnostics.cpp",
+               "src/registry.cpp", paste0("-L", lib),
+               paste0("-Wl,-rpath,", lib), "-lMLIR", "-lLLVM-18",
                "-o", "check-native"))
   run("./check-native", expected = expected)
 }
@@ -74,45 +75,45 @@ main <- function() {
   stopifnot(file.copy(file.path(root, "src/bindings.cpp"), "src/bindings.cpp",
                       overwrite = TRUE))
 
-  mutate("src/diagnostics.cpp", "i < count", "i < 0")
+  mutate("src/diagnostics.cpp", "result.notes.push_back(copy_diagnostic(note));", "(void)note;")
   bridge_test("Missing original definition", "conditions")
   stopifnot(file.copy(file.path(root, "src/diagnostics.cpp"), "src/diagnostics.cpp",
                       overwrite = TRUE))
 
-  mutate("src/registry.h", "if (unknown.empty())", "if (true)")
+  mutate("src/registry.cpp", "if (unknown.empty())", "if (true)")
   native_test("Partially registered invalid batch")
-  stopifnot(file.copy(file.path(root, "src/registry.h"), "src/registry.h",
+  stopifnot(file.copy(file.path(root, "src/registry.cpp"), "src/registry.cpp",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "std::reverse(pending.begin() + start, pending.end());", "")
+  mutate("src/inspection.cpp", "std::reverse(pending.begin() + start, pending.end());", "")
   bridge_test("Incorrect operation order across blocks", "ops")
-  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+  stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "position(mlirOpResultGetResultNumber(value))", "1")
+  mutate("src/inspection.cpp", "position(result.getResultNumber())", "1")
   bridge_test("Incorrect SSA result number", "uses")
-  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+  stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "mlirOperationGetResult(op, i), position(i)", "mlirOperationGetResult(op, i), 1")
+  mutate("src/inspection.cpp", "op->getResult(i), position(i)", "op->getResult(i), 1")
   bridge_test("Incorrect definition join", "values")
-  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+  stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                       overwrite = TRUE))
 
   # Force both count mismatches. Reject them before writing past the end
   # or returning an incompletely initialized R vector.
   for (delta in c(-1L, 1L)) {
-    mutate("src/module.cpp", "allocate(count);",
+    mutate("src/inspection.cpp", "allocate(count);",
            if (delta < 0) "allocate(count ? count - 1 : 0);" else "allocate(count + 1);")
     bridge_test(if (delta < 0) "Too many rows for table." else "Incomplete table.", "uses")
-    stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+    stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                         overwrite = TRUE))
   }
 
   # Check lifetime independently with assertions disabled.
-  mutate("src/module.cpp", "module_ = mlirModuleCreateEmpty",
-         "static auto retained = context_;\n  module_ = mlirModuleCreateEmpty")
-  native_test("Context retained after last module")
+  mutate("src/module.cpp", "module_.reset(mlir::ModuleOp::create",
+         "static std::vector<SharedContext> retained; retained.push_back(context_);\n  module_.reset(mlir::ModuleOp::create")
+  native_test("Context retained after clone destruction")
 }
 
 main()

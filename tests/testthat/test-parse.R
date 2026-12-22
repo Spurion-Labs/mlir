@@ -53,3 +53,12 @@ test_that("invalid R input is distinct from invalid assembly", {
   expect_identical(err$argument, "source")
   expect_false(inherits(err, "mlir_error_parse"))
 })
+
+test_that("a failed parse preserves source coordinates before the next parse", {
+  ctx <- mlir_context()
+  e <- mlir_try(mlir_parse("\nmodule {", ctx))$error
+  expect_identical(e$location, 'loc("-":2:7)')
+  expect_identical(e$diagnostics[[1L]]$location, e$location)
+  expect_identical(conditionCall(e), quote(mlir_parse("\nmodule {", ctx)))
+  expect_s3_class(mlir_parse("module {}", ctx), "mlir_module")
+})

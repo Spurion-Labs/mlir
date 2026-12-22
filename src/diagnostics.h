@@ -1,10 +1,12 @@
 #ifndef RMLIR_DIAGNOSTICS_H
 #define RMLIR_DIAGNOSTICS_H
 
-#include <mlir-c/Diagnostics.h>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+namespace mlir { class MLIRContext; class ScopedDiagnosticHandler; }
 
 namespace rmlir {
 
@@ -27,14 +29,13 @@ struct Failure : std::runtime_error {
 // One synchronous operation. Never leave a pointer to a stack buffer on a context.
 class DiagnosticScope {
  public:
-  DiagnosticScope(MlirContext context, Diagnostics& output);
+  DiagnosticScope(mlir::MLIRContext* context, Diagnostics& output);
   ~DiagnosticScope();
   DiagnosticScope(const DiagnosticScope&) = delete;
   DiagnosticScope& operator=(const DiagnosticScope&) = delete;
 
  private:
-  MlirContext context_;
-  MlirDiagnosticHandlerID id_;
+  std::unique_ptr<mlir::ScopedDiagnosticHandler> handler_;
 };
 
 } // namespace rmlir

@@ -26,17 +26,15 @@ R -d "valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitco
 
 ## Inspect operation attributes
 
-- `Module::attributes()` in `src/module.cpp` visits operations in
+- `Module::attributes()` in `src/inspection.cpp` visits operations in
   `mlir_ops()` order. Count every operation, even those without attributes.
 - MLIR owns the attributes. Copy their names and printed values while
   the module is live. Keep large integers as text to avoid rounding.
 - `cpp_module_attributes()` in `src/bindings.cpp` protects the R columns
   during allocation. `R/attributes.R` checks the names and returns a data frame.
 
-MLIR 18 can list discardable attributes, but looking up an inherent
-attribute such as a constant's value requires its name. We use the deprecated
-`mlirOperationGetNumAttributes` and `mlirOperationGetAttribute` to list both
-kinds. Track replacements in [LLVM issue #254658](https://github.com/llvm/llvm-project/issues/254658).
+`Operation::getAttrs()` lists both inherent attributes such as a constant value
+and discardable attributes supplied by the user.
 
 For integer tables, see [column allocation and benchmarks](inspection.md).
 
@@ -49,8 +47,8 @@ addition to `8 + 8` and verifies that the original still contains `42 + 8`.
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
-c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/diagnostics.cpp \
-  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIArith -lMLIRCAPIFunc -lMLIRCAPIIR -lMLIR -lLLVM-18 \
+c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/inspection.cpp src/builders.cpp src/diagnostics.cpp src/registry.cpp \
+  -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
 
@@ -96,3 +94,23 @@ and checks nine regressions.
 
 Both baseline tests must pass. A surviving mutation, unexpected failure,
 build error or missing mutation site fails the command.
+
+## Migrating a module operation to typed MLIR
+
+Keep MLIR C++ headers in the implementation file that uses them. For example,
+`src/builders.cpp` defines constructors declared in `module.h`. Neither the
+Rcpp bridge nor the shared headers need the arithmetic headers.
+
+1. Capture the existing R behavior first, including the public call, condition
+   classes and diagnostic fields. Compare the resulting IR with parsed IR.
+2. Borrow the existing module with `root()`. Check dialect availability by
+   name before building operations so the caller's registry stays in control.
+   Insert operands in separate statements to preserve their order.
+3. Keep ownership in `Module`. Inserted operations belong to the block.
+   A cloned root needs its own owner and must retain the shared context.
+   Verify before handing a module to R.
+4. Throw `rmlir::Failure` for expected failures. Let the diagnostic scope unwind
+   before R signals a condition. The R bridge preserves unexpected Rcpp
+   exceptions as the parent of `mlir_error_native`.
+5. Run the package and standalone lifetime checks above. If you add a source
+   file, update both the standalone compile command and `tools/check-mutations.R`.
