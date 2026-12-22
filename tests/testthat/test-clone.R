@@ -50,4 +50,6 @@ test_that("cloning rejects invalid and serialized handles at the public call", {
   err <- mlir_try(mlir_clone(x))$error
   expect_s3_class(err, "mlir_error_handle")
   expect_identical(err$reason, "expired")
+  expect_identical(err$argument, "x")
+  expect_identical(conditionCall(err), quote(mlir_clone(x)))
 })
