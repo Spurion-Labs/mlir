@@ -28,7 +28,7 @@ native_test <- function(expected = NULL) {
   prefix <- Sys.getenv("MLIR_PREFIX", "/usr/lib/llvm-18")
   lib <- file.path(prefix, "lib")
   run("c++", c("-std=c++17", "-DNDEBUG", "-Isrc", paste0("-I", prefix, "/include"),
-               "tools/check-native.cpp", "src/module.cpp", "src/builders.cpp", "src/diagnostics.cpp", paste0("-L", lib),
+               "tools/check-native.cpp", "src/module.cpp", "src/inspection.cpp", "src/builders.cpp", "src/diagnostics.cpp", paste0("-L", lib),
                paste0("-Wl,-rpath,", lib), "-lMLIRCAPIArith", "-lMLIRCAPIFunc", "-lMLIRCAPIIR", "-lMLIR", "-lLLVM-18",
                "-o", "check-native"))
   run("./check-native", expected = expected)
@@ -84,28 +84,28 @@ main <- function() {
   stopifnot(file.copy(file.path(root, "src/registry.h"), "src/registry.h",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "std::reverse(pending.begin() + start, pending.end());", "")
+  mutate("src/inspection.cpp", "std::reverse(pending.begin() + start, pending.end());", "")
   bridge_test("Incorrect operation order across blocks", "ops")
-  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+  stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "position(mlirOpResultGetResultNumber(value))", "1")
+  mutate("src/inspection.cpp", "position(result.getResultNumber())", "1")
   bridge_test("Incorrect SSA result number", "uses")
-  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+  stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                       overwrite = TRUE))
 
-  mutate("src/module.cpp", "mlirOperationGetResult(op, i), position(i)", "mlirOperationGetResult(op, i), 1")
+  mutate("src/inspection.cpp", "op->getResult(i), position(i)", "op->getResult(i), 1")
   bridge_test("Incorrect definition join", "values")
-  stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+  stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                       overwrite = TRUE))
 
   # Force both count mismatches. Reject them before writing past the end
   # or returning an incompletely initialized R vector.
   for (delta in c(-1L, 1L)) {
-    mutate("src/module.cpp", "allocate(count);",
+    mutate("src/inspection.cpp", "allocate(count);",
            if (delta < 0) "allocate(count ? count - 1 : 0);" else "allocate(count + 1);")
     bridge_test(if (delta < 0) "Too many rows for table." else "Incomplete table.", "uses")
-    stopifnot(file.copy(file.path(root, "src/module.cpp"), "src/module.cpp",
+    stopifnot(file.copy(file.path(root, "src/inspection.cpp"), "src/inspection.cpp",
                         overwrite = TRUE))
   }
 

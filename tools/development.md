@@ -26,7 +26,7 @@ R -d "valgrind --leak-check=full --errors-for-leak-kinds=definite --error-exitco
 
 ## Inspect operation attributes
 
-- `Module::attributes()` in `src/module.cpp` visits operations in
+- `Module::attributes()` in `src/inspection.cpp` visits operations in
   `mlir_ops()` order. Count every operation, even those without attributes.
 - MLIR owns the attributes. Copy their names and printed values while
   the module is live. Keep large integers as text to avoid rounding.
@@ -49,7 +49,7 @@ addition to `8 + 8` and verifies that the original still contains `42 + 8`.
 ```sh
 prefix=${MLIR_PREFIX:-/usr/lib/llvm-18}
 out=$(mktemp -d)
-c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/builders.cpp src/diagnostics.cpp \
+c++ -std=c++17 -Isrc -I"$prefix/include" tools/check-native.cpp src/module.cpp src/inspection.cpp src/builders.cpp src/diagnostics.cpp \
   -L"$prefix/lib" -Wl,-rpath,"$prefix/lib" -lMLIRCAPIArith -lMLIRCAPIFunc -lMLIRCAPIIR -lMLIR -lLLVM-18 \
   -o "$out/check-native" && "$out/check-native"
 ```
