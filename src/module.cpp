@@ -1,6 +1,5 @@
 #include "module.h"
 #include "diagnostics.h"
-#include <mlir-c/BuiltinAttributes.h>
 #include <mlir-c/BuiltinTypes.h>
 #include <algorithm>
 #include <climits>
@@ -41,49 +40,6 @@ Module::Module(const SharedContext& owner, const std::string& source)
   if (mlirModuleIsNull(module_)) {
     throw Failure("parse", "MLIR parse failed");
   }
-}
-
-namespace {
-MlirType arithmetic_i32(MlirContext ctx) {
-  auto arith = mlirContextGetOrLoadDialect(ctx, mlirStringRefCreateFromCString("arith"));
-  if (mlirDialectIsNull(arith)) {
-    throw Failure("dialect", "Register arith before creating the context.");
-  }
-  return mlirIntegerTypeGet(ctx, 32);
-}
-
-// All operations built here have one result. Borrow it only while the block lives.
-MlirValue append_result(MlirBlock block, MlirOperationState& state) {
-  auto op = mlirOperationCreate(&state);
-  if (mlirOperationIsNull(op)) {
-    throw Failure("native", "Could not create arithmetic operation.");
-  }
-  mlirBlockAppendOwnedOperation(block, op);
-  return mlirOperationGetResult(op, 0);
-}
-
-MlirValue append_constant(MlirBlock block, MlirType type, int32_t value) {
-  auto ctx = mlirTypeGetContext(type);
-  auto name = mlirIdentifierGet(ctx, mlirStringRefCreateFromCString("value"));
-  auto attr = mlirNamedAttributeGet(name, mlirIntegerAttrGet(type, value));
-  auto state = mlirOperationStateGet(mlirStringRefCreateFromCString("arith.constant"),
-                                     mlirLocationUnknownGet(ctx));
-  mlirOperationStateAddResults(&state, 1, &type);
-  mlirOperationStateAddAttributes(&state, 1, &attr);
-  return append_result(block, state);
-}
-} // namespace
-
-Module::Module(const SharedContext& owner, int32_t lhs, int32_t rhs) : Module(owner) {
-  auto type = arithmetic_i32(context_->get());
-  auto block = mlirModuleGetBody(module_);
-  MlirValue operands[] = {append_constant(block, type, lhs),
-                          append_constant(block, type, rhs)};
-  auto state = mlirOperationStateGet(mlirStringRefCreateFromCString("arith.addi"),
-                                     mlirLocationUnknownGet(context_->get()));
-  mlirOperationStateAddOperands(&state, 2, operands);
-  mlirOperationStateAddResults(&state, 1, &type);
-  append_result(block, state);
 }
 
 std::unique_ptr<Module> Module::clone(Diagnostics& diagnostics) const {

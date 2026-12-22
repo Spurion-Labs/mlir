@@ -23,6 +23,13 @@ Module::Module(const SharedContext& owner, int32_t value) : Module(owner) {
   constant(builder, value);
 }
 
+Module::Module(const SharedContext& owner, int32_t lhs, int32_t rhs) : Module(owner) {
+  auto builder = arithmetic_builder(unwrap(module_));
+  auto left = constant(builder, lhs);
+  auto right = constant(builder, rhs);
+  builder.create<mlir::arith::AddIOp>(builder.getUnknownLoc(), left, right);
+}
+
 // The wrapped clone belongs to this Module. Both modules retain the context.
 Module::Module(const Module& source)
     : context_(source.context_), module_(wrap(unwrap(source.module_).clone())) {}
