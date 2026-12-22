@@ -96,3 +96,23 @@ and checks nine regressions.
 
 Both baseline tests must pass. A surviving mutation, unexpected failure,
 build error or missing mutation site fails the command.
+
+## Migrating a module operation to typed MLIR
+
+Keep MLIR C++ headers in the implementation file that uses them. For example,
+`src/builders.cpp` defines constructors declared in `module.h`. Neither the
+Rcpp bridge nor other translation units need the arithmetic headers.
+
+1. Capture the existing R behavior first, including the public call, condition
+   classes and diagnostic fields. Compare the resulting IR with parsed IR.
+2. Borrow the existing module with `unwrap`. Check dialect availability by
+   name before building operations so the caller's registry stays in control.
+   Insert operands in separate statements to preserve their order.
+3. Keep ownership in `Module`. Inserted operations belong to the block.
+   A cloned root needs its own owner and must retain the shared context.
+   Verify before handing a module to R.
+4. Throw `rmlir::Failure` for expected failures. Let the diagnostic scope unwind
+   before R signals a condition. The R bridge preserves unexpected Rcpp
+   exceptions as the parent of `mlir_error_native`.
+5. Run the package and standalone lifetime checks above. If you add a source
+   file, update both the standalone compile command and `tools/check-mutations.R`.
